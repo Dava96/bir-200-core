@@ -107,3 +107,20 @@ func TestInvalidEditsAreAtomic(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkRejectsMalformedSourceBeforeCopy(t *testing.T) {
+	for _, key := range []string{eq.PatchKey, eq.SystemKey} {
+		t.Run(key, func(t *testing.T) {
+			data, e := openFixture(t, key)
+			data[key+"_A"][eq.LowGain] = "28" // An earlier token would overwrite B during a partial copy.
+			data[key+"_A"][eq.Band16kHz] = "XY"
+			before := clone(data)
+			if err := e.SetLinked(true); err == nil {
+				t.Error("link accepted malformed source")
+			}
+			if !reflect.DeepEqual(data, before) {
+				t.Error("link attempt modified the record")
+			}
+		})
+	}
+}

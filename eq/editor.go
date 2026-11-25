@@ -66,7 +66,13 @@ func (e *Editor) SetLinked(linked bool) error {
 		return err
 	}
 	if linked {
-		copy(e.channels[B][:parameterCount], e.channels[A][:parameterCount])
+		source := e.channels[A][:parameterCount]
+		for offset, token := range source {
+			if _, err := hexbyte.Parse(token); err != nil {
+				return fmt.Errorf("link EQ channel A at offset %d: %w", offset, err)
+			}
+		}
+		copy(e.channels[B][:parameterCount], source)
 		e.link[0] = hexbyte.Format(switchOn)
 	} else {
 		e.link[0] = hexbyte.Format(switchOff)
