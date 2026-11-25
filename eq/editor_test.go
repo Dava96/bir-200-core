@@ -23,7 +23,7 @@ func TestOffsetsAndUnits(t *testing.T) {
 		{eq.Band250Hz, 7, "1B"}, {eq.Band500Hz, 8, "1C"}, {eq.Band1kHz, 9, "1D"},
 		{eq.Band2kHz, 10, "1E"}, {eq.Band4kHz, 11, "1F"}, {eq.Band8kHz, 12, "20"}, {eq.Band16kHz, 13, "21"},
 	}
-	for _, key := range []string{patchKey, systemKey} {
+	for _, key := range []string{eq.PatchKey, eq.SystemKey} {
 		data, e := openFixture(t, key)
 		for offset, c := range cases {
 			want := clone(data)
@@ -40,7 +40,7 @@ func TestOffsetsAndUnits(t *testing.T) {
 }
 
 func TestLinkTransitions(t *testing.T) {
-	const key = patchKey
+	const key = eq.PatchKey
 	data, e := openFixture(t, key)
 	data[key+"_A"][1] = "FE"
 	if _, err := e.Value(eq.A, eq.Mode); err == nil {
@@ -73,7 +73,7 @@ func TestLinkTransitions(t *testing.T) {
 }
 
 func TestInvalidEditsAreAtomic(t *testing.T) {
-	const key = patchKey
+	const key = eq.PatchKey
 	data, e := openFixture(t, key)
 	want := clone(data)
 	for _, c := range []struct {

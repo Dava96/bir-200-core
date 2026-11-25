@@ -9,14 +9,11 @@ import (
 	"github.com/Dava96/bir-200-core/eq"
 )
 
-const patchKey = "PATCH%EQ"
-const systemKey = "SYSTEM%EQ"
-
 func openFixture(t *testing.T, key string) (map[string][]string, *eq.Editor) {
 	t.Helper()
 	data := record(key)
 	open := eq.OpenPatch
-	if key == systemKey {
+	if key == eq.SystemKey {
 		open = eq.OpenSystem
 	}
 	editor, err := open(data)

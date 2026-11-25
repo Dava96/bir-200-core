@@ -49,15 +49,17 @@ const (
 	switchOn       = 1
 )
 
-var frequencies = []float64{20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000}
-var qFactors = []float64{0.5, 1, 2, 4, 8, 16}
-
+// Choice indices are the stored ALB bytes. Keep the values in wire order.
 func (p Parameter) choices() []float64 {
 	switch p {
 	case LowMidFrequency, HighMidFrequency:
-		return frequencies
+		return []float64{
+			20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160,
+			200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
+			2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000,
+		}
 	case LowMidQ, HighMidQ:
-		return qFactors
+		return []float64{0.5, 1, 2, 4, 8, 16}
 	case Mode:
 		return []float64{Parametric, Graphic}
 	case Enabled:

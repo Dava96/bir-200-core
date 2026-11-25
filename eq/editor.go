@@ -6,6 +6,12 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
+// ALB block keys for memory and system EQ. Channel blocks append _A or _B.
+const (
+	PatchKey  = "PATCH%EQ"
+	SystemKey = "SYSTEM%EQ"
+)
+
 type Channel uint8
 
 const (
@@ -20,8 +26,8 @@ type Editor struct {
 	channels [2][]string
 }
 
-func OpenPatch(record map[string][]string) (*Editor, error)  { return open(record, "PATCH%EQ") }
-func OpenSystem(record map[string][]string) (*Editor, error) { return open(record, "SYSTEM%EQ") }
+func OpenPatch(record map[string][]string) (*Editor, error)  { return open(record, PatchKey) }
+func OpenSystem(record map[string][]string) (*Editor, error) { return open(record, SystemKey) }
 
 func open(record map[string][]string, key string) (*Editor, error) {
 	e := &Editor{link: record[key], channels: [2][]string{record[key+"_A"], record[key+"_B"]}}
