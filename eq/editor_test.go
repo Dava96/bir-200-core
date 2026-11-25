@@ -16,9 +16,9 @@ func TestOffsetsAndUnits(t *testing.T) {
 		token string
 	}{
 		{eq.Enabled, 1, "01"}, {eq.Mode, eq.Graphic, "01"}, {eq.LowGain, -20, "00"},
-		{eq.HighGain, 20, "28"}, {eq.ParametricLevel, 1, "15"}, {eq.LowMidFrequency, 31.5, "02"},
-		{eq.LowMidQ, 0.5, "00"}, {eq.LowMidGain, -1, "13"}, {eq.HighMidFrequency, 16000, "1D"},
-		{eq.HighMidQ, 16, "05"}, {eq.HighMidGain, 2, "16"}, {eq.GraphicLevel, 3, "17"},
+		{eq.HighGain, 20, "28"}, {eq.ParametricLevel, 1, "15"}, {eq.LowMidFrequency, float64(eq.Freq31Point5Hz), "02"},
+		{eq.LowMidQ, float64(eq.QFactor0Point5), "00"}, {eq.LowMidGain, -1, "13"}, {eq.HighMidFrequency, float64(eq.Freq16000Hz), "1D"},
+		{eq.HighMidQ, float64(eq.QFactor16), "05"}, {eq.HighMidGain, 2, "16"}, {eq.GraphicLevel, 3, "17"},
 		{eq.Band31Hz5, 4, "18"}, {eq.Band63Hz, 5, "19"}, {eq.Band125Hz, 6, "1A"},
 		{eq.Band250Hz, 7, "1B"}, {eq.Band500Hz, 8, "1C"}, {eq.Band1kHz, 9, "1D"},
 		{eq.Band2kHz, 10, "1E"}, {eq.Band4kHz, 11, "1F"}, {eq.Band8kHz, 12, "20"}, {eq.Band16kHz, 13, "21"},
