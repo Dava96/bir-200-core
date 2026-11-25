@@ -3,9 +3,6 @@ package eq
 // Frequency is the center frequency of a parametric EQ band, in hertz.
 type Frequency float64
 
-// QFactor is the dimensionless ratio of center frequency to bandwidth.
-type QFactor float64
-
 const (
 	Freq20Hz       Frequency = 20
 	Freq25Hz       Frequency = 25
@@ -39,15 +36,6 @@ const (
 	Freq16000Hz    Frequency = 16000
 )
 
-const (
-	QFactor0Point5 QFactor = 0.5
-	QFactor1       QFactor = 1
-	QFactor2       QFactor = 2
-	QFactor4       QFactor = 4
-	QFactor8       QFactor = 8
-	QFactor16      QFactor = 16
-)
-
 // Frequencies returns the supported center frequencies in ALB index order.
 func Frequencies() []Frequency {
 	return []Frequency{
@@ -60,30 +48,6 @@ func Frequencies() []Frequency {
 	}
 }
 
-// QFactors returns the supported Q values in ALB index order.
-func QFactors() []QFactor {
-	return []QFactor{QFactor0Point5, QFactor1, QFactor2, QFactor4, QFactor8, QFactor16}
-}
-
-// MidBand selects a parametric EQ band.
-type MidBand uint8
-
-const (
-	LowMid MidBand = iota
-	HighMid
-)
-
-func (b MidBand) parameters() (frequency, q Parameter) {
-	switch b {
-	case LowMid:
-		return LowMidFrequency, LowMidQ
-	case HighMid:
-		return HighMidFrequency, HighMidQ
-	default:
-		return parameterCount, parameterCount // rejected by Editor.validate
-	}
-}
-
 func (e *Editor) SetFrequency(ch Channel, band MidBand, hz Frequency) error {
 	p, _ := band.parameters()
 	return e.Set(ch, p, float64(hz))
@@ -93,15 +57,4 @@ func (e *Editor) Frequency(ch Channel, band MidBand) (Frequency, error) {
 	p, _ := band.parameters()
 	value, err := e.Value(ch, p)
 	return Frequency(value), err
-}
-
-func (e *Editor) SetQFactor(ch Channel, band MidBand, q QFactor) error {
-	_, p := band.parameters()
-	return e.Set(ch, p, float64(q))
-}
-
-func (e *Editor) QFactor(ch Channel, band MidBand) (QFactor, error) {
-	_, p := band.parameters()
-	value, err := e.Value(ch, p)
-	return QFactor(value), err
 }

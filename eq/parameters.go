@@ -98,3 +98,22 @@ func (p Parameter) encode(value float64) (byte, error) {
 		return 0, fmt.Errorf("unsupported EQ value %g for parameter %d", value, p)
 	}
 }
+
+// MidBand selects a parametric EQ band.
+type MidBand uint8
+
+const (
+	LowMid MidBand = iota
+	HighMid
+)
+
+func (b MidBand) parameters() (frequency, q Parameter) {
+	switch b {
+	case LowMid:
+		return LowMidFrequency, LowMidQ
+	case HighMid:
+		return HighMidFrequency, HighMidQ
+	default:
+		return parameterCount, parameterCount // rejected by Editor.validate
+	}
+}
