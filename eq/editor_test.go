@@ -1,30 +1,12 @@
 package eq_test
 
 import (
-	"maps"
 	"math"
 	"reflect"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/Dava96/bir-200-core/eq"
 )
-
-func record(key string) map[string][]string {
-	a := strings.Fields("00 00 14 14 14 0E 01 14 17 01 14 14 14 14 14 14 14 14 14 14 14 14 fa")
-	b := slices.Clone(a)
-	b[22] = "fb"
-	return map[string][]string{key: {"00", "fc"}, key + "_A": a, key + "_B": b, "unknown": {"ff"}}
-}
-
-func clone(record map[string][]string) map[string][]string {
-	result := maps.Clone(record)
-	for k, v := range result {
-		result[k] = slices.Clone(v)
-	}
-	return result
-}
 
 func TestOffsetsAndUnits(t *testing.T) {
 	// Independent expected ALB tokens, in the documented channel order.
@@ -41,16 +23,8 @@ func TestOffsetsAndUnits(t *testing.T) {
 		{eq.Band250Hz, 7, "1B"}, {eq.Band500Hz, 8, "1C"}, {eq.Band1kHz, 9, "1D"},
 		{eq.Band2kHz, 10, "1E"}, {eq.Band4kHz, 11, "1F"}, {eq.Band8kHz, 12, "20"}, {eq.Band16kHz, 13, "21"},
 	}
-	for _, key := range []string{"PATCH%EQ", "SYSTEM%EQ"} {
-		data := record(key)
-		open := eq.OpenPatch
-		if key == "SYSTEM%EQ" {
-			open = eq.OpenSystem
-		}
-		e, err := open(data)
-		if err != nil {
-			t.Fatal(err)
-		}
+	for _, key := range []string{patchKey, systemKey} {
+		data, e := openFixture(t, key)
 		for offset, c := range cases {
 			want := clone(data)
 			want[key+"_B"][offset] = c.token
@@ -60,30 +34,22 @@ func TestOffsetsAndUnits(t *testing.T) {
 			if !reflect.DeepEqual(data, want) {
 				t.Fatalf("%s offset %d: unexpected edit", key, offset)
 			}
-			got, err := e.Value(eq.B, c.p)
-			if got != c.value || err != nil {
-				t.Fatalf("%s offset %d: got %g, %v", key, offset, got, err)
-			}
+			requireValue(t, e, eq.B, c.p, c.value)
 		}
 	}
 }
 
 func TestLinkTransitions(t *testing.T) {
-	const key = "PATCH%EQ"
-	data := record(key)
+	const key = patchKey
+	data, e := openFixture(t, key)
 	data[key+"_A"][1] = "FE"
-	e, err := eq.OpenPatch(data)
-	if err != nil {
-		t.Fatal(err)
-	}
 	if _, err := e.Value(eq.A, eq.Mode); err == nil {
 		t.Fatal("unknown mode interpreted")
 	}
 	if err := e.SetLinked(true); err != nil {
 		t.Fatal(err)
 	}
-	want := clone(data)
-	if want[key][0] != "01" || want[key+"_B"][1] != "FE" || want[key+"_B"][22] != "fb" {
+	if data[key][0] != "01" || data[key+"_B"][eq.Mode] != "FE" || data[key+"_B"][eq.Band16kHz+1] != "fb" {
 		t.Fatal("incorrect link transition")
 	}
 	for _, ch := range []eq.Channel{eq.A, eq.B} {
@@ -92,9 +58,7 @@ func TestLinkTransitions(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, side := range []eq.Channel{eq.A, eq.B} {
-			if got, err := e.Value(side, eq.LowGain); err != nil || got != value {
-				t.Fatal(got, err)
-			}
+			requireValue(t, e, side, eq.LowGain, value)
 		}
 	}
 	if err := e.SetLinked(false); err != nil {
@@ -109,19 +73,15 @@ func TestLinkTransitions(t *testing.T) {
 }
 
 func TestInvalidEditsAreAtomic(t *testing.T) {
-	const key = "PATCH%EQ"
-	data := record(key)
-	e, err := eq.OpenPatch(data)
-	if err != nil {
-		t.Fatal(err)
-	}
+	const key = patchKey
+	data, e := openFixture(t, key)
 	want := clone(data)
 	for _, c := range []struct {
 		ch    eq.Channel
 		p     eq.Parameter
 		value float64
 	}{
-		{2, eq.Mode, 0}, {eq.A, -1, 0}, {eq.A, 22, 0}, {eq.A, eq.Mode, 2},
+		{2, eq.Mode, 0}, {eq.A, math.MaxUint8, 0}, {eq.A, 22, 0}, {eq.A, eq.Mode, 2},
 		{eq.B, eq.LowGain, 21}, {eq.B, eq.LowGain, -21}, {eq.A, eq.LowGain, 0.5},
 		{eq.A, eq.HighGain, math.NaN()}, {eq.A, eq.HighMidQ, 3}, {eq.A, eq.HighMidFrequency, 440},
 	} {

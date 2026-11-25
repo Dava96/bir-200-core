@@ -2,6 +2,7 @@ package eq
 
 import (
 	"fmt"
+
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
@@ -35,6 +36,8 @@ func open(record map[string][]string, key string) (*Editor, error) {
 	return e, nil
 }
 
+// Linked reads the first byte of PATCH%EQ or SYSTEM%EQ. The enable switch
+// for each channel lives in the separate _A or _B block.
 func (e *Editor) Linked() (bool, error) {
 	if len(e.link) == 0 {
 		return false, fmt.Errorf("missing EQ link byte")
@@ -43,10 +46,10 @@ func (e *Editor) Linked() (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if raw > 1 {
+	if raw > switchOn {
 		return false, fmt.Errorf("unknown EQ link value 0x%02X", raw)
 	}
-	return raw == 1, nil
+	return raw == switchOn, nil
 }
 
 // SetLinked copies mapped parameters from A to B when enabling the link.
@@ -58,15 +61,15 @@ func (e *Editor) SetLinked(linked bool) error {
 	}
 	if linked {
 		copy(e.channels[B][:parameterCount], e.channels[A][:parameterCount])
-		e.link[0] = "01"
+		e.link[0] = hexbyte.Format(switchOn)
 	} else {
-		e.link[0] = "00"
+		e.link[0] = hexbyte.Format(switchOff)
 	}
 	return nil
 }
 
 func (e *Editor) validate(ch Channel, p Parameter) error {
-	if ch > B || p < 0 || p >= parameterCount || int(p) >= len(e.channels[ch]) {
+	if ch > B || p >= parameterCount || int(p) >= len(e.channels[ch]) {
 		return fmt.Errorf("invalid EQ channel %d or parameter %d", ch, p)
 	}
 	return nil
@@ -99,9 +102,11 @@ func (e *Editor) Set(ch Channel, p Parameter, value float64) error {
 		return err
 	}
 	token := hexbyte.Format(raw)
-	e.channels[ch][p] = token
 	if linked {
-		e.channels[1-ch][p] = token
+		e.channels[A][p] = token
+		e.channels[B][p] = token
+	} else {
+		e.channels[ch][p] = token
 	}
 	return nil
 }
