@@ -37,15 +37,22 @@ func decode(record map[string][]string, key string) (Block, error) {
 func (b *Block) Encode(record map[string][]string) error       { return b.write(record, PatchKey) }
 func (b *Block) EncodeSystem(record map[string][]string) error { return b.write(record, SystemKey) }
 func (b *Block) write(record map[string][]string, key string) error {
-	// Validate all three lengths before the first write.
-	dst, err := open(record, key)
-	if err != nil {
-		return err
+	// Verify all three lengths before the first write.
+	link := record[key]
+	channels := [...][]string{record[key+"_A"], record[key+"_B"]}
+	if len(link) < 1 {
+		return fmt.Errorf("%s: missing link byte", key)
 	}
-	hexbyte.Write(dst.link, []byte{b.link})
-	for ch := range b.channels {
-		hexbyte.Write(dst.channels[ch], b.channels[ch][:])
+	for ch, field := range channels {
+		if len(field) < ChannelSize {
+			return fmt.Errorf("%s_%c: need %d bytes, got %d", key, 'A'+ch, ChannelSize, len(field))
+		}
 	}
+	hexbyte.Write(link, []byte{b.link})
+	for ch, field := range channels {
+		hexbyte.Write(field, b.channels[ch][:])
+	}
+
 	return nil
 }
 

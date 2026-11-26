@@ -24,29 +24,43 @@ func TestOffsetsAndUnits(t *testing.T) {
 		{eq.Band2kHz, 10, "1E"}, {eq.Band4kHz, 11, "1F"}, {eq.Band8kHz, 12, "20"}, {eq.Band16kHz, 13, "21"},
 	}
 	for _, key := range []string{eq.PatchKey, eq.SystemKey} {
-		data, e := openFixture(t, key)
+		data, block := decodeFixture(t, key)
+		encode := block.Encode
+		if key == eq.SystemKey {
+			encode = block.EncodeSystem
+		}
 		for offset, c := range cases {
 			want := clone(data)
 			want[key+"_B"][offset] = c.hexString
-			if err := e.Set(eq.B, c.p, c.value); err != nil {
+			if err := block.Set(eq.B, c.p, c.value); err != nil {
+				t.Fatal(err)
+			}
+			if err := encode(data); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(data, want) {
 				t.Fatalf("%s offset %d: unexpected edit", key, offset)
 			}
-			requireValue(t, e, eq.B, c.p, c.value)
+			requireValue(t, block, eq.B, c.p, c.value)
 		}
 	}
 }
 
 func TestLinkTransitions(t *testing.T) {
 	const key = eq.PatchKey
-	data, e := openFixture(t, key)
+	data := record(key)
 	data[key+"_A"][1] = "FE"
-	if _, err := e.Value(eq.A, eq.Mode); err == nil {
+	block, err := eq.Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := block.Value(eq.A, eq.Mode); err == nil {
 		t.Fatal("unknown mode interpreted")
 	}
-	if err := e.SetLinked(true); err != nil {
+	if err := block.SetLinked(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := block.Encode(data); err != nil {
 		t.Fatal(err)
 	}
 	if data[key][0] != "01" || data[key+"_B"][eq.Mode] != "FE" || data[key+"_B"][eq.Band16kHz+1] != "fb" {
@@ -54,17 +68,20 @@ func TestLinkTransitions(t *testing.T) {
 	}
 	for _, ch := range []eq.Channel{eq.A, eq.B} {
 		value := float64(ch) + 1
-		if err := e.Set(ch, eq.LowGain, value); err != nil {
+		if err := block.Set(ch, eq.LowGain, value); err != nil {
 			t.Fatal(err)
 		}
 		for _, side := range []eq.Channel{eq.A, eq.B} {
-			requireValue(t, e, side, eq.LowGain, value)
+			requireValue(t, &block, side, eq.LowGain, value)
 		}
 	}
-	if err := e.SetLinked(false); err != nil {
+	if err := block.SetLinked(false); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Set(eq.B, eq.LowGain, -20); err != nil {
+	if err := block.Set(eq.B, eq.LowGain, -20); err != nil {
+		t.Fatal(err)
+	}
+	if err := block.Encode(data); err != nil {
 		t.Fatal(err)
 	}
 	if data[key+"_A"][2] != "16" || data[key+"_B"][2] != "00" {
@@ -74,8 +91,8 @@ func TestLinkTransitions(t *testing.T) {
 
 func TestInvalidEditsAreAtomic(t *testing.T) {
 	const key = eq.PatchKey
-	data, e := openFixture(t, key)
-	want := clone(data)
+	data, block := decodeFixture(t, key)
+	before := *block
 	for _, c := range []struct {
 		ch    eq.Channel
 		p     eq.Parameter
@@ -85,42 +102,40 @@ func TestInvalidEditsAreAtomic(t *testing.T) {
 		{eq.B, eq.LowGain, 21}, {eq.B, eq.LowGain, -21}, {eq.A, eq.LowGain, 0.5},
 		{eq.A, eq.HighGain, math.NaN()}, {eq.A, eq.HighMidQ, 3}, {eq.A, eq.HighMidFrequency, 440},
 	} {
-		if err := e.Set(c.ch, c.p, c.value); err == nil {
+		if err := block.Set(c.ch, c.p, c.value); err == nil {
 			t.Fatalf("accepted %+v", c)
 		}
 	}
-	if !reflect.DeepEqual(data, want) {
+	if *block != before {
 		t.Fatal("invalid edit changed data")
 	}
-	for _, hexString := range []string{"02", "XY", "1"} {
-		data[key][0] = hexString
-		want := clone(data)
-		if err := e.Set(eq.A, eq.LowGain, 1); err == nil || !reflect.DeepEqual(data, want) {
-			t.Fatal("invalid link allowed edit")
-		}
+	data[key][0] = "02"
+	unknownLink, err := eq.Decode(data)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, block := range []string{key, key + "_A", key + "_B"} {
-		truncated := clone(data)
-		truncated[block] = nil
-		if _, err := eq.OpenPatch(truncated); err == nil {
-			t.Fatalf("accepted missing %s", block)
-		}
+	original := unknownLink
+	if err := unknownLink.Set(eq.A, eq.LowGain, 1); err == nil || unknownLink != original {
+		t.Fatal("invalid link allowed edit")
 	}
 }
 
-func TestLinkRejectsMalformedSourceBeforeCopy(t *testing.T) {
+func TestEncodeValidatesAllLengthsBeforeWriting(t *testing.T) {
 	for _, key := range []string{eq.PatchKey, eq.SystemKey} {
-		t.Run(key, func(t *testing.T) {
-			data, e := openFixture(t, key)
-			data[key+"_A"][eq.LowGain] = "28" // This value makes a partial copy to channel B visible.
-			data[key+"_A"][eq.Band16kHz] = "XY"
-			before := clone(data)
-			if err := e.SetLinked(true); err == nil {
-				t.Error("link accepted malformed source")
+		_, block := decodeFixture(t, key)
+		encode := block.Encode
+		if key == eq.SystemKey {
+			encode = block.EncodeSystem
+		}
+		for _, short := range []string{key, key + "_A", key + "_B"} {
+			dst := record(key)
+			dst[key][0] = "01"
+			dst[key+"_A"][eq.LowGain] = "28"
+			dst[short] = nil
+			before := clone(dst)
+			if err := encode(dst); err == nil || !reflect.DeepEqual(dst, before) {
+				t.Fatalf("incomplete %s accepted or modified", short)
 			}
-			if !reflect.DeepEqual(data, before) {
-				t.Error("link attempt modified the record")
-			}
-		})
+		}
 	}
 }

@@ -11,7 +11,7 @@ const BlockSize = int(parameterCount)
 // Block contains the nine bytes of PATCH%AMP.
 type Block struct{ data [parameterCount]byte }
 
-// Decode reads the nine known bytes. OpenPatch permits individual edits if a hexadecimal string is malformed.
+// Decode reads the nine known bytes.
 func Decode(hexStrings []string) (Block, error) {
 	var b Block
 	if err := hexbyte.Read(PatchKey, hexStrings, b.data[:]); err != nil {

@@ -10,7 +10,6 @@ import (
 type Block struct{ data [BlockSize]byte }
 
 // Decode reads the first eight hexadecimal strings. It accepts unknown parameter values.
-// Use OpenPatch for individual edits if a hexadecimal string is malformed.
 func Decode(hexStrings []string) (Block, error) {
 	var b Block
 	if err := hexbyte.Read(PatchKey, hexStrings, b.data[:]); err != nil {

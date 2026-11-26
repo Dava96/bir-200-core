@@ -72,15 +72,4 @@ func TestBlockConversionErrors(t *testing.T) {
 	if err := b.Encode(hexStrings[:7]); err == nil || !slices.Equal(hexStrings, before) {
 		t.Fatal("short write changed the record")
 	}
-	e, err := sendreturn.OpenPatch(map[string][]string{sendreturn.PatchKey: hexStrings})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := e.SetEnabled(false); err != nil {
-		t.Fatal(err)
-	}
-	before[0] = "00"
-	if !slices.Equal(hexStrings, before) {
-		t.Fatal("edit changed unrelated data")
-	}
 }

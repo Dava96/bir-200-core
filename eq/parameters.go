@@ -114,6 +114,6 @@ func (b MidBand) parameters() (frequency, q Parameter) {
 	case HighMid:
 		return HighMidFrequency, HighMidQ
 	default:
-		return parameterCount, parameterCount // Editor.validate returns an error for this offset.
+		return parameterCount, parameterCount
 	}
 }

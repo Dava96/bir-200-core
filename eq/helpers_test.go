@@ -9,23 +9,23 @@ import (
 	"github.com/Dava96/bir-200-core/eq"
 )
 
-func openFixture(t *testing.T, key string) (map[string][]string, *eq.Editor) {
+func decodeFixture(t *testing.T, key string) (map[string][]string, *eq.Block) {
 	t.Helper()
 	data := record(key)
-	open := eq.OpenPatch
+	decode := eq.Decode
 	if key == eq.SystemKey {
-		open = eq.OpenSystem
+		decode = eq.DecodeSystem
 	}
-	editor, err := open(data)
+	block, err := decode(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return data, editor
+	return data, &block
 }
 
-func requireValue(t *testing.T, editor *eq.Editor, ch eq.Channel, p eq.Parameter, want float64) {
+func requireValue(t *testing.T, block *eq.Block, ch eq.Channel, p eq.Parameter, want float64) {
 	t.Helper()
-	got, err := editor.Value(ch, p)
+	got, err := block.Value(ch, p)
 	if err != nil || got != want {
 		t.Fatalf("channel %d parameter %d: got %g, %v; want %g", ch, p, got, err, want)
 	}
