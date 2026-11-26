@@ -58,3 +58,14 @@ func (e *Editor) Frequency(ch Channel, band MidBand) (Frequency, error) {
 	value, err := e.Value(ch, p)
 	return Frequency(value), err
 }
+
+func (b *Block) SetFrequency(ch Channel, band MidBand, hz Frequency) error {
+	p, _ := band.parameters()
+	return b.Set(ch, p, float64(hz))
+}
+
+func (b *Block) Frequency(ch Channel, band MidBand) (Frequency, error) {
+	p, _ := band.parameters()
+	value, err := b.Value(ch, p)
+	return Frequency(value), err
+}

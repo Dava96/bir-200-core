@@ -27,3 +27,14 @@ func (e *Editor) QFactor(ch Channel, band MidBand) (QFactor, error) {
 	value, err := e.Value(ch, p)
 	return QFactor(value), err
 }
+
+func (b *Block) SetQFactor(ch Channel, band MidBand, q QFactor) error {
+	_, p := band.parameters()
+	return b.Set(ch, p, float64(q))
+}
+
+func (b *Block) QFactor(ch Channel, band MidBand) (QFactor, error) {
+	_, p := band.parameters()
+	value, err := b.Value(ch, p)
+	return QFactor(value), err
+}

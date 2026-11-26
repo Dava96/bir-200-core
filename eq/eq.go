@@ -53,6 +53,10 @@ func (e *Editor) Linked() (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	return decodeLink(raw)
+}
+
+func decodeLink(raw byte) (bool, error) {
 	if raw > switchOn {
 		return false, fmt.Errorf("unknown EQ link value 0x%02X", raw)
 	}

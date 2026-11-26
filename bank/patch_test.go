@@ -1,0 +1,161 @@
+package bank_test
+
+import (
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"unsafe"
+
+	"github.com/Dava96/bir-200-core/amp"
+	"github.com/Dava96/bir-200-core/bank"
+	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/sendreturn"
+)
+
+func sample() map[string][]string {
+	channel := strings.Fields("00 00 14 14 14 0E 01 14 17 01 14 14 14 14 14 14 14 14 14 14 14 14")
+	return map[string][]string{
+		amp.PatchKey: strings.Fields("01 37 31 3D 38 47 01 00 32"),
+		eq.PatchKey:  {"01"}, eq.PatchKey + "_A": channel, eq.PatchKey + "_B": slices.Clone(channel),
+		sendreturn.PatchKey: strings.Fields("00 00 06 04 06 04 00 00"),
+		"PATCH%UNMAPPED":    {"X", "01"},
+	}
+}
+
+func TestCompactPatch(t *testing.T) {
+	record, want := sample(), sample()
+	p, err := bank.DecodePatch(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size := unsafe.Sizeof(amp.Block{}); size != 9 {
+		t.Fatal(size)
+	}
+	if size := unsafe.Sizeof(eq.Block{}); size != 45 {
+		t.Fatal(size)
+	}
+	if _, ok := p.Amp().(*amp.Block); !ok {
+		t.Fatal("expected compact amp")
+	}
+	if _, ok := p.EQ().(*eq.Block); !ok {
+		t.Fatal("expected compact EQ")
+	}
+	for _, tokens := range record {
+		clear(tokens)
+	}
+	if err := p.Amp().SetModel(amp.ConcertBass); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.EQ().SetFrequency(eq.B, eq.HighMid, eq.Freq16000Hz); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SendReturn().Set(sendreturn.SendLevel, 150); err != nil {
+		t.Fatal(err)
+	}
+	want[amp.PatchKey][0] = "0B"
+	for _, side := range []string{"_A", "_B"} {
+		want[eq.PatchKey+side][8] = "1D"
+	}
+	want[sendreturn.PatchKey][2], want[sendreturn.PatchKey][3] = "09", "06"
+	got, err := p.Record()
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal(got, err)
+	}
+	for _, v := range got {
+		clear(v)
+	}
+	got, err = p.Record()
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("output aliases patch", err)
+	}
+}
+
+func TestPatchPreservesExceptions(t *testing.T) {
+	for _, bad := range []bool{false, true} {
+		record := sample()
+		record[amp.PatchKey][0] = "fe"
+		record[eq.PatchKey][0] = "00"
+		record[eq.PatchKey+"_A"][eq.Mode] = "FE"
+		record[eq.PatchKey+"_B"] = append(record[eq.PatchKey+"_B"], "extension")
+		record[sendreturn.PatchKey] = append(record[sendreturn.PatchKey], "")
+		if bad {
+			record[amp.PatchKey][amp.Treble] = "XY"
+			record[eq.PatchKey+"_A"][eq.Band16kHz] = "?"
+			record[sendreturn.PatchKey][sendreturn.Adjust] = "X"
+		}
+		p, err := bank.DecodePatch(record)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := p.Amp().(*amp.Block); ok == bad {
+			t.Fatal("unexpected amp storage")
+		}
+		if _, err := p.Amp().Model(); err == nil {
+			t.Fatal("accepted unknown model")
+		}
+		if err := p.Amp().Set(amp.Gain, 120); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.EQ().Set(eq.B, eq.LowGain, 2); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.SendReturn().SetEnabled(true); err != nil {
+			t.Fatal(err)
+		}
+		if bad && p.EQ().SetLinked(true) == nil {
+			t.Fatal("copied malformed A to B")
+		}
+		record[amp.PatchKey][amp.Gain] = "78"
+		record[eq.PatchKey+"_B"][eq.LowGain] = "16"
+		record[sendreturn.PatchKey][0] = "01"
+		got, err := p.Record()
+		if err != nil || !reflect.DeepEqual(record, got) {
+			t.Fatal(got, err)
+		}
+	}
+}
+
+func TestSystemEQBlock(t *testing.T) {
+	src := sample()
+	system := map[string][]string{}
+	for _, suffix := range []string{"", "_A", "_B"} {
+		system[eq.SystemKey+suffix] = src[eq.PatchKey+suffix]
+	}
+	system[eq.SystemKey][0] = "00"
+	b, err := eq.DecodeSystem(system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Set(eq.A, eq.LowGain, 5); err != nil {
+		t.Fatal(err)
+	}
+	before := b
+	if err := b.SetLinked(true); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := before.Value(eq.B, eq.LowGain); got != 0 {
+		t.Fatal("block copy shares data")
+	}
+	if err := b.WriteSystem(system); err != nil {
+		t.Fatal(err)
+	}
+	if system[eq.SystemKey+"_B"][2] != "19" {
+		t.Fatal(system)
+	}
+	system[eq.SystemKey][0] = "00"
+	delete(system, eq.SystemKey+"_B")
+	if err := b.WriteSystem(system); err == nil || system[eq.SystemKey][0] != "00" {
+		t.Fatal("incomplete destination accepted or modified")
+	}
+}
+
+func TestPatchRejectsShortBlocks(t *testing.T) {
+	for _, key := range []string{amp.PatchKey, eq.PatchKey, eq.PatchKey + "_A", eq.PatchKey + "_B", sendreturn.PatchKey} {
+		record := sample()
+		record[key] = record[key][:len(record[key])-1]
+		if _, err := bank.DecodePatch(record); err == nil {
+			t.Fatal(key)
+		}
+	}
+}

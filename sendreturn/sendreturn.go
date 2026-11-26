@@ -19,7 +19,7 @@ const (
 	ReturnLevel  Parameter = 4
 	Adjust       Parameter = 6
 	LoopPosition Parameter = 7
-	blockSize              = 8
+	BlockSize              = 8
 	MaxLevel               = 200
 	MaxAdjust              = 100
 )
@@ -29,14 +29,14 @@ type Editor struct{ block []string }
 
 func OpenPatch(record map[string][]string) (*Editor, error) {
 	block := record[PatchKey]
-	if len(block) < blockSize {
-		return nil, fmt.Errorf("%s: need %d bytes, got %d", PatchKey, blockSize, len(block))
+	if len(block) < BlockSize {
+		return nil, fmt.Errorf("%s: need %d bytes, got %d", PatchKey, BlockSize, len(block))
 	}
 	return &Editor{block: block}, nil
 }
 
 func (e *Editor) field(p Parameter) ([]string, error) {
-	if len(e.block) < blockSize {
+	if len(e.block) < BlockSize {
 		return nil, fmt.Errorf("%s: incomplete block", PatchKey)
 	}
 	if _, err := p.maximum(); err != nil {

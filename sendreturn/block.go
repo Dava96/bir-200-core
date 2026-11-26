@@ -7,21 +7,14 @@ import (
 )
 
 // Block stores the eight bytes of PATCH%SR. A copy has its own settings.
-type Block struct{ data [blockSize]byte }
+type Block struct{ data [BlockSize]byte }
 
 // Decode reads the first eight tokens. It accepts unknown parameter values.
 // Use OpenPatch for individual edits if a token contains invalid hexadecimal text.
 func Decode(tokens []string) (Block, error) {
 	var b Block
-	if len(tokens) < blockSize {
-		return Block{}, fmt.Errorf("%s: need %d tokens, got %d", PatchKey, blockSize, len(tokens))
-	}
-	for i := range b.data {
-		raw, err := hexbyte.Parse(tokens[i])
-		if err != nil {
-			return Block{}, fmt.Errorf("%s[%d]: %w", PatchKey, i, err)
-		}
-		b.data[i] = raw
+	if err := hexbyte.Read(PatchKey, tokens, b.data[:]); err != nil {
+		return Block{}, err
 	}
 	return b, nil
 }
@@ -29,14 +22,10 @@ func Decode(tokens []string) (Block, error) {
 // WriteTo writes the eight bytes to an existing block. It keeps the spelling
 // of equivalent tokens and preserves all tokens after the block.
 func (b Block) WriteTo(tokens []string) error {
-	if len(tokens) < blockSize {
-		return fmt.Errorf("%s: need %d tokens, got %d", PatchKey, blockSize, len(tokens))
+	if len(tokens) < BlockSize {
+		return fmt.Errorf("%s: need %d tokens, got %d", PatchKey, BlockSize, len(tokens))
 	}
-	for i, v := range b.data {
-		if old, err := hexbyte.Parse(tokens[i]); err != nil || old != v {
-			tokens[i] = hexbyte.Format(v)
-		}
-	}
+	hexbyte.Write(tokens, b.data[:])
 	return nil
 }
 

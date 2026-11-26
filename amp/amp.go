@@ -76,6 +76,10 @@ func (e *Editor) Value(p Parameter) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s[%d]: %w", PatchKey, p, err)
 	}
+	return p.decode(raw)
+}
+
+func (p Parameter) decode(raw byte) (int, error) {
 	if int(raw) > p.maximum() {
 		return 0, fmt.Errorf("%s[%d]: unsupported byte 0x%02X", PatchKey, p, raw)
 	}
@@ -87,12 +91,23 @@ func (e *Editor) Set(p Parameter, value int) error {
 	if err := e.validateOffset(p); err != nil {
 		return err
 	}
+	raw, err := p.encode(value)
+	if err != nil {
+		return err
+	}
+	e.block[p] = hexbyte.Format(raw)
+	return nil
+}
+
+func (p Parameter) encode(value int) (byte, error) {
+	if p >= parameterCount {
+		return 0, fmt.Errorf("%s: invalid offset %d", PatchKey, p)
+	}
 	max := p.maximum()
 	if value < 0 || value > max {
-		return fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchKey, p, value, max)
+		return 0, fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchKey, p, value, max)
 	}
-	e.block[p] = hexbyte.Format(byte(value))
-	return nil
+	return byte(value), nil
 }
 
 func (e *Editor) SoloEnabled() (bool, error) {
@@ -104,4 +119,15 @@ func (e *Editor) SetSoloEnabled(enabled bool) error {
 		return e.Set(SoloSwitch, 1)
 	}
 	return e.Set(SoloSwitch, 0)
+}
+
+func (b *Block) SoloEnabled() (bool, error) {
+	v, err := b.Value(SoloSwitch)
+	return v == 1, err
+}
+func (b *Block) SetSoloEnabled(enabled bool) error {
+	if enabled {
+		return b.Set(SoloSwitch, 1)
+	}
+	return b.Set(SoloSwitch, 0)
 }
