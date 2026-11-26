@@ -9,6 +9,11 @@ import (
 // Block stores the eight bytes of PATCH%SR. A copy has its own settings.
 type Block struct{ data [BlockSize]byte }
 
+// DecodePatch reads the known settings from a userPatch record.
+func DecodePatch(record map[string][]string) (Block, error) {
+	return Decode(record[PatchKey])
+}
+
 // Decode reads the first eight tokens. It accepts unknown parameter values.
 // Use OpenPatch for individual edits if a token contains invalid hexadecimal text.
 func Decode(tokens []string) (Block, error) {

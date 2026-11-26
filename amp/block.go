@@ -11,6 +11,11 @@ const BlockSize = int(parameterCount)
 // Block contains the nine bytes of PATCH%AMP.
 type Block struct{ data [parameterCount]byte }
 
+// DecodePatch reads the known settings from a userPatch record.
+func DecodePatch(record map[string][]string) (Block, error) {
+	return Decode(record[PatchKey])
+}
+
 // Decode reads the nine known bytes. OpenPatch permits individual edits if a token is malformed.
 func Decode(tokens []string) (Block, error) {
 	var b Block

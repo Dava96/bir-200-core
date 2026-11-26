@@ -3,7 +3,6 @@ package bank
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/eq"
@@ -74,64 +73,6 @@ func (p *Patch) SendReturn() EffectsLoop {
 		return p.rawEffectsLoop
 	}
 	return &p.effectsLoop
-}
-
-// DecodePatch reads a patch independently of the source record. If a domain
-// contains malformed text, its editor uses a private copy of those tokens.
-func DecodePatch(record map[string][]string) (*Patch, error) {
-	p := &Patch{retained: make(map[string][]string)}
-	var ampErr, eqErr, effectsLoopErr error
-	p.amplifier, ampErr = amp.Decode(record[amp.PatchKey])
-	p.equalizer, eqErr = eq.DecodePatch(record)
-	p.effectsLoop, effectsLoopErr = sendreturn.Decode(record[sendreturn.PatchKey])
-	for key, tokens := range record {
-		size, raw := 0, false
-		switch key {
-		case amp.PatchKey:
-			size, raw = amp.BlockSize, ampErr != nil
-		case sendreturn.PatchKey:
-			size, raw = sendreturn.BlockSize, effectsLoopErr != nil
-		case eq.PatchKey:
-			size, raw = 1, eqErr != nil
-		case eq.PatchKey + "_A", eq.PatchKey + "_B":
-			size, raw = eq.ChannelSize, eqErr != nil
-		default:
-			p.retained[key] = slices.Clone(tokens)
-			continue
-		}
-		if raw || len(tokens) != size || hasLowercaseHex(tokens) {
-			p.retained[key] = slices.Clone(tokens)
-		}
-	}
-	var err error
-	if ampErr != nil {
-		p.rawAmp, err = amp.OpenPatch(p.retained)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if eqErr != nil {
-		p.rawEQ, err = eq.OpenPatch(p.retained)
-		if err != nil {
-			return nil, err
-		}
-	}
-	if effectsLoopErr != nil {
-		p.rawEffectsLoop, err = sendreturn.OpenPatch(p.retained)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return p, nil
-}
-
-func hasLowercaseHex(tokens []string) bool {
-	for _, token := range tokens {
-		if strings.ContainsAny(token, "abcdef") {
-			return true
-		}
-	}
-	return false
 }
 
 func reserve(record map[string][]string, key string, size int) {
