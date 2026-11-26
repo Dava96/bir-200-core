@@ -34,8 +34,8 @@ type Equalizer interface {
 	SetQFactor(eq.Channel, eq.MidBand, eq.QFactor) error
 }
 
-// Loop provides access to the send and return settings in a patch.
-type Loop interface {
+// EffectsLoop provides access to the send and return settings in a patch.
+type EffectsLoop interface {
 	Value(sendreturn.Parameter) (int, error)
 	Set(sendreturn.Parameter, int) error
 	Enabled() (bool, error)
@@ -48,13 +48,13 @@ type Loop interface {
 
 // Patch owns one userPatch record. Use DecodePatch to load it.
 type Patch struct {
-	amplifier amp.Block
-	equalizer eq.Block
-	loop      sendreturn.Block
-	retained  map[string][]string
-	rawAmp    *amp.Editor
-	rawEQ     *eq.Editor
-	rawLoop   *sendreturn.Editor
+	amplifier      amp.Block
+	equalizer      eq.Block
+	effectsLoop    sendreturn.Block
+	retained       map[string][]string
+	rawAmp         *amp.Editor
+	rawEQ          *eq.Editor
+	rawEffectsLoop *sendreturn.Editor
 }
 
 func (p *Patch) Amp() Amplifier {
@@ -69,28 +69,28 @@ func (p *Patch) EQ() Equalizer {
 	}
 	return &p.equalizer
 }
-func (p *Patch) SendReturn() Loop {
-	if p.rawLoop != nil {
-		return p.rawLoop
+func (p *Patch) SendReturn() EffectsLoop {
+	if p.rawEffectsLoop != nil {
+		return p.rawEffectsLoop
 	}
-	return &p.loop
+	return &p.effectsLoop
 }
 
 // DecodePatch reads a patch independently of the source record. If a domain
 // contains malformed text, its editor uses a private copy of those tokens.
 func DecodePatch(record map[string][]string) (*Patch, error) {
 	p := &Patch{retained: make(map[string][]string)}
-	var ampErr, eqErr, loopErr error
+	var ampErr, eqErr, effectsLoopErr error
 	p.amplifier, ampErr = amp.Decode(record[amp.PatchKey])
 	p.equalizer, eqErr = eq.DecodePatch(record)
-	p.loop, loopErr = sendreturn.Decode(record[sendreturn.PatchKey])
+	p.effectsLoop, effectsLoopErr = sendreturn.Decode(record[sendreturn.PatchKey])
 	for key, tokens := range record {
 		size, raw := 0, false
 		switch key {
 		case amp.PatchKey:
 			size, raw = amp.BlockSize, ampErr != nil
 		case sendreturn.PatchKey:
-			size, raw = sendreturn.BlockSize, loopErr != nil
+			size, raw = sendreturn.BlockSize, effectsLoopErr != nil
 		case eq.PatchKey:
 			size, raw = 1, eqErr != nil
 		case eq.PatchKey + "_A", eq.PatchKey + "_B":
@@ -116,8 +116,8 @@ func DecodePatch(record map[string][]string) (*Patch, error) {
 			return nil, err
 		}
 	}
-	if loopErr != nil {
-		p.rawLoop, err = sendreturn.OpenPatch(p.retained)
+	if effectsLoopErr != nil {
+		p.rawEffectsLoop, err = sendreturn.OpenPatch(p.retained)
 		if err != nil {
 			return nil, err
 		}
@@ -164,9 +164,9 @@ func (p *Patch) Record() (map[string][]string, error) {
 			return nil, err
 		}
 	}
-	if p.rawLoop == nil {
+	if p.rawEffectsLoop == nil {
 		reserve(out, sendreturn.PatchKey, sendreturn.BlockSize)
-		if err := p.loop.WriteTo(out[sendreturn.PatchKey]); err != nil {
+		if err := p.effectsLoop.WriteTo(out[sendreturn.PatchKey]); err != nil {
 			return nil, err
 		}
 	}
