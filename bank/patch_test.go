@@ -1,6 +1,7 @@
 package bank_test
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -35,12 +36,6 @@ func TestCompactPatch(t *testing.T) {
 	if size := unsafe.Sizeof(eq.Block{}); size != 45 {
 		t.Fatal(size)
 	}
-	if _, ok := p.Amp().(*amp.Block); !ok {
-		t.Fatal("expected compact amp")
-	}
-	if _, ok := p.EQ().(*eq.Block); !ok {
-		t.Fatal("expected compact EQ")
-	}
 	for _, hexStrings := range record {
 		clear(hexStrings)
 	}
@@ -71,48 +66,54 @@ func TestCompactPatch(t *testing.T) {
 	}
 }
 
-func TestPatchPreservesExceptions(t *testing.T) {
-	for _, bad := range []bool{false, true} {
-		record := sample()
-		record[amp.PatchKey][0] = "fe"
-		record[eq.PatchKey][0] = "00"
-		record[eq.PatchKey+"_A"][eq.Mode] = "FE"
-		record[eq.PatchKey+"_B"] = append(record[eq.PatchKey+"_B"], "extension")
-		record[sendreturn.PatchKey] = append(record[sendreturn.PatchKey], "")
-		if bad {
-			record[amp.PatchKey][amp.Treble] = "XY"
-			record[eq.PatchKey+"_A"][eq.Band16kHz] = "?"
-			record[sendreturn.PatchKey][sendreturn.Adjust] = "X"
-		}
-		p, err := bank.DecodePatch(record)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, ok := p.Amp().(*amp.Block); ok == bad {
-			t.Fatal("unexpected amp storage")
-		}
-		if _, err := p.Amp().Model(); err == nil {
-			t.Fatal("accepted unknown model")
-		}
-		if err := p.Amp().Set(amp.Gain, 120); err != nil {
-			t.Fatal(err)
-		}
-		if err := p.EQ().Set(eq.B, eq.LowGain, 2); err != nil {
-			t.Fatal(err)
-		}
-		if err := p.SendReturn().SetEnabled(true); err != nil {
-			t.Fatal(err)
-		}
-		if bad && p.EQ().SetLinked(true) == nil {
-			t.Fatal("copied malformed A to B")
-		}
-		record[amp.PatchKey][amp.Gain] = "78"
-		record[eq.PatchKey+"_B"][eq.LowGain] = "16"
-		record[sendreturn.PatchKey][0] = "01"
-		got, err := p.Record()
-		if err != nil || !reflect.DeepEqual(record, got) {
-			t.Fatal(got, err)
-		}
+func TestPatchPreservesUnknownValues(t *testing.T) {
+	record := sample()
+	record[amp.PatchKey][0] = "fe"
+	record[eq.PatchKey][0] = "00"
+	record[eq.PatchKey+"_A"][eq.Mode] = "FE"
+	record[eq.PatchKey+"_B"] = append(record[eq.PatchKey+"_B"], "extension")
+	record[sendreturn.PatchKey] = append(record[sendreturn.PatchKey], "")
+	p, err := bank.DecodePatch(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Amp().Model(); err == nil {
+		t.Fatal("accepted unknown model")
+	}
+	if err := p.Amp().Set(amp.Gain, 120); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.EQ().Set(eq.B, eq.LowGain, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SendReturn().SetEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	record[amp.PatchKey][amp.Gain] = "78"
+	record[eq.PatchKey+"_B"][eq.LowGain] = "16"
+	record[sendreturn.PatchKey][0] = "01"
+	got, err := p.Record()
+	if err != nil || !reflect.DeepEqual(record, got) {
+		t.Fatal(got, err)
+	}
+}
+
+func TestDecodePatchRejectsMalformedHex(t *testing.T) {
+	for _, tc := range []struct {
+		key    string
+		offset int
+	}{
+		{amp.PatchKey, 5}, {eq.PatchKey, 0}, {eq.PatchKey + "_A", 21}, {eq.PatchKey + "_B", 1}, {sendreturn.PatchKey, 6},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			record := sample()
+			record[tc.key][tc.offset] = "XY"
+			patch, err := bank.DecodePatch(record)
+			location := fmt.Sprintf("%s[%d]", tc.key, tc.offset)
+			if patch != nil || err == nil || !strings.Contains(err.Error(), location) {
+				t.Fatalf("expected error at %s and nil patch, got %v, %v", location, patch, err)
+			}
+		})
 	}
 }
 

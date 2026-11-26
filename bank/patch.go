@@ -6,42 +6,6 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-// Amplifier provides access to the amplifier settings in a patch.
-type Amplifier interface {
-	Value(amp.Parameter) (int, error)
-	Set(amp.Parameter, int) error
-	Model() (amp.Model, error)
-	SetModel(amp.Model) error
-	GainSetting() (amp.GainSetting, error)
-	SetGainSetting(amp.GainSetting) error
-	SoloEnabled() (bool, error)
-	SetSoloEnabled(bool) error
-}
-
-// Equalizer provides access to the memory equalizer in a patch.
-type Equalizer interface {
-	Value(eq.Channel, eq.Parameter) (float64, error)
-	Set(eq.Channel, eq.Parameter, float64) error
-	Linked() (bool, error)
-	SetLinked(bool) error
-	Frequency(eq.Channel, eq.MidBand) (eq.Frequency, error)
-	SetFrequency(eq.Channel, eq.MidBand, eq.Frequency) error
-	QFactor(eq.Channel, eq.MidBand) (eq.QFactor, error)
-	SetQFactor(eq.Channel, eq.MidBand, eq.QFactor) error
-}
-
-// EffectsLoop provides access to the send and return settings in a patch.
-type EffectsLoop interface {
-	Value(sendreturn.Parameter) (int, error)
-	Set(sendreturn.Parameter, int) error
-	Enabled() (bool, error)
-	SetEnabled(bool) error
-	SignalMode() (sendreturn.SignalMode, error)
-	SetSignalMode(sendreturn.SignalMode) error
-	Position() (sendreturn.Position, error)
-	SetPosition(sendreturn.Position) error
-}
-
 // HexString is the source text for one byte. It can contain malformed text.
 type HexString = string
 
@@ -49,33 +13,13 @@ type HexString = string
 type EncodedBlocks map[string][]HexString
 
 // Patch owns one userPatch record. Use DecodePatch to load it.
-// Each domain uses its fixed block if the known fields contain hexadecimal bytes.
-// If a field contains malformed text, the raw editor uses the strings in preservedBlocks.
 type Patch struct {
 	amplifier       amp.Block
 	equalizer       eq.Block
 	effectsLoop     sendreturn.Block
 	preservedBlocks EncodedBlocks
-	rawAmp          *amp.Editor
-	rawEQ           *eq.Editor
-	rawEffectsLoop  *sendreturn.Editor
 }
 
-func (p *Patch) Amp() Amplifier {
-	if p.rawAmp != nil {
-		return p.rawAmp
-	}
-	return &p.amplifier
-}
-func (p *Patch) EQ() Equalizer {
-	if p.rawEQ != nil {
-		return p.rawEQ
-	}
-	return &p.equalizer
-}
-func (p *Patch) SendReturn() EffectsLoop {
-	if p.rawEffectsLoop != nil {
-		return p.rawEffectsLoop
-	}
-	return &p.effectsLoop
-}
+func (p *Patch) Amp() *amp.Block               { return &p.amplifier }
+func (p *Patch) EQ() *eq.Block                 { return &p.equalizer }
+func (p *Patch) SendReturn() *sendreturn.Block { return &p.effectsLoop }

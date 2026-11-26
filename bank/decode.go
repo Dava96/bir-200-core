@@ -11,6 +11,7 @@ import (
 )
 
 // DecodePatch reads a patch independently of the source record.
+// It returns an error if a known field contains malformed hexadecimal text.
 func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 	unprocessedBlocks := maps.Clone(blocks)
 	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
@@ -32,48 +33,45 @@ func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 
 func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
 	block, err := amp.Decode(unprocessedBlocks[amp.PatchKey])
-	p.takeBlock(unprocessedBlocks, amp.PatchKey, amp.BlockSize, err != nil)
 	if err != nil {
-		p.rawAmp, err = amp.OpenPatch(p.preservedBlocks)
 		return err
 	}
+	p.takeBlock(unprocessedBlocks, amp.PatchKey, amp.BlockSize)
 	p.amplifier = block
 	return nil
 }
 
 func (p *Patch) decodeEqualizer(unprocessedBlocks EncodedBlocks) error {
 	block, err := eq.Decode(unprocessedBlocks)
-	p.takeBlock(unprocessedBlocks, eq.PatchKey, 1, err != nil)
-	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_A", eq.ChannelSize, err != nil)
-	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_B", eq.ChannelSize, err != nil)
 	if err != nil {
-		p.rawEQ, err = eq.OpenPatch(p.preservedBlocks)
 		return err
 	}
+	p.takeBlock(unprocessedBlocks, eq.PatchKey, 1)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_A", eq.ChannelSize)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_B", eq.ChannelSize)
 	p.equalizer = block
 	return nil
 }
 
 func (p *Patch) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
 	block, err := sendreturn.Decode(unprocessedBlocks[sendreturn.PatchKey])
-	p.takeBlock(unprocessedBlocks, sendreturn.PatchKey, sendreturn.BlockSize, err != nil)
 	if err != nil {
-		p.rawEffectsLoop, err = sendreturn.OpenPatch(p.preservedBlocks)
 		return err
 	}
+	p.takeBlock(unprocessedBlocks, sendreturn.PatchKey, sendreturn.BlockSize)
 	p.effectsLoop = block
 	return nil
 }
 
 // takeBlock removes a known key from the working map. It keeps a private copy
-// if the editor needs the original text or the block contains extra hexadecimal strings.
-func (p *Patch) takeBlock(unprocessedBlocks EncodedBlocks, key string, size int, raw bool) {
+// if the block contains lowercase digits or extra fields.
+func (p *Patch) takeBlock(unprocessedBlocks EncodedBlocks, key string, size int) {
 	hexStrings, ok := unprocessedBlocks[key]
 	if !ok {
 		return
 	}
 	delete(unprocessedBlocks, key)
-	if raw || len(hexStrings) != size || hasLowercaseHex(hexStrings) {
+	if len(hexStrings) != size || hasLowercaseHex(hexStrings) {
 		p.preservedBlocks[key] = slices.Clone(hexStrings)
 	}
 }
