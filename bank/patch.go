@@ -45,12 +45,18 @@ type EffectsLoop interface {
 	SetPosition(sendreturn.Position) error
 }
 
+// HexString is the source text for one byte. It can contain malformed text.
+type HexString = string
+
+// PatchRecord maps each block key in a userPatch record to its hexadecimal strings.
+type PatchRecord map[string][]HexString
+
 // Patch owns one userPatch record. Use DecodePatch to load it.
 type Patch struct {
 	amplifier      amp.Block
 	equalizer      eq.Block
 	effectsLoop    sendreturn.Block
-	retained       map[string][]string
+	retained       PatchRecord
 	rawAmp         *amp.Editor
 	rawEQ          *eq.Editor
 	rawEffectsLoop *sendreturn.Editor
@@ -75,18 +81,18 @@ func (p *Patch) SendReturn() EffectsLoop {
 	return &p.effectsLoop
 }
 
-func reserve(record map[string][]string, key string, size int) {
+func reserve(record PatchRecord, key string, size int) {
 	if _, ok := record[key]; !ok {
 		record[key] = make([]string, size)
 	}
 }
 
 // Record returns an independent record for the userPatch array in an .alb file.
-func (p *Patch) Record() (map[string][]string, error) {
+func (p *Patch) Record() (PatchRecord, error) {
 	if p.retained == nil {
 		return nil, fmt.Errorf("patch has no source record")
 	}
-	out := make(map[string][]string, len(p.retained)+5)
+	out := make(PatchRecord, len(p.retained)+5)
 	for k, v := range p.retained {
 		out[k] = slices.Clone(v)
 	}

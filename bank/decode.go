@@ -11,23 +11,28 @@ import (
 )
 
 // DecodePatch reads a patch independently of the source record.
-func DecodePatch(record map[string][]string) (*Patch, error) {
-	remaining := maps.Clone(record)
-	p := &Patch{retained: make(map[string][]string)}
-	for _, decode := range [...]func(map[string][]string) error{p.decodeAmplifier, p.decodeEqualizer, p.decodeEffectsLoop} {
-		if err := decode(remaining); err != nil {
-			return nil, err
-		}
+func DecodePatch(record PatchRecord) (*Patch, error) {
+	unclaimedBlocks := maps.Clone(record)
+	patch := &Patch{retained: make(PatchRecord)}
+	if err := patch.decodeAmplifier(unclaimedBlocks); err != nil {
+		return nil, err
 	}
-	for key, hexStrings := range remaining {
-		p.retained[key] = slices.Clone(hexStrings)
+	if err := patch.decodeEqualizer(unclaimedBlocks); err != nil {
+		return nil, err
 	}
-	return p, nil
+	if err := patch.decodeEffectsLoop(unclaimedBlocks); err != nil {
+		return nil, err
+	}
+
+	for blockKey, hexStrings := range unclaimedBlocks {
+		patch.retained[blockKey] = slices.Clone(hexStrings)
+	}
+	return patch, nil
 }
 
-func (p *Patch) decodeAmplifier(remaining map[string][]string) error {
-	block, err := amp.Decode(remaining[amp.PatchKey])
-	p.takeBlock(remaining, amp.PatchKey, amp.BlockSize, err != nil)
+func (p *Patch) decodeAmplifier(unclaimedBlocks PatchRecord) error {
+	block, err := amp.Decode(unclaimedBlocks[amp.PatchKey])
+	p.takeBlock(unclaimedBlocks, amp.PatchKey, amp.BlockSize, err != nil)
 	if err != nil {
 		p.rawAmp, err = amp.OpenPatch(p.retained)
 		return err
@@ -36,11 +41,11 @@ func (p *Patch) decodeAmplifier(remaining map[string][]string) error {
 	return nil
 }
 
-func (p *Patch) decodeEqualizer(remaining map[string][]string) error {
-	block, err := eq.Decode(remaining)
-	p.takeBlock(remaining, eq.PatchKey, 1, err != nil)
-	p.takeBlock(remaining, eq.PatchKey+"_A", eq.ChannelSize, err != nil)
-	p.takeBlock(remaining, eq.PatchKey+"_B", eq.ChannelSize, err != nil)
+func (p *Patch) decodeEqualizer(unclaimedBlocks PatchRecord) error {
+	block, err := eq.Decode(unclaimedBlocks)
+	p.takeBlock(unclaimedBlocks, eq.PatchKey, 1, err != nil)
+	p.takeBlock(unclaimedBlocks, eq.PatchKey+"_A", eq.ChannelSize, err != nil)
+	p.takeBlock(unclaimedBlocks, eq.PatchKey+"_B", eq.ChannelSize, err != nil)
 	if err != nil {
 		p.rawEQ, err = eq.OpenPatch(p.retained)
 		return err
@@ -49,9 +54,9 @@ func (p *Patch) decodeEqualizer(remaining map[string][]string) error {
 	return nil
 }
 
-func (p *Patch) decodeEffectsLoop(remaining map[string][]string) error {
-	block, err := sendreturn.Decode(remaining[sendreturn.PatchKey])
-	p.takeBlock(remaining, sendreturn.PatchKey, sendreturn.BlockSize, err != nil)
+func (p *Patch) decodeEffectsLoop(unclaimedBlocks PatchRecord) error {
+	block, err := sendreturn.Decode(unclaimedBlocks[sendreturn.PatchKey])
+	p.takeBlock(unclaimedBlocks, sendreturn.PatchKey, sendreturn.BlockSize, err != nil)
 	if err != nil {
 		p.rawEffectsLoop, err = sendreturn.OpenPatch(p.retained)
 		return err
@@ -62,12 +67,12 @@ func (p *Patch) decodeEffectsLoop(remaining map[string][]string) error {
 
 // takeBlock removes a known key from the working map. It keeps a private copy
 // if the editor needs the original text or the block contains extra hexadecimal strings.
-func (p *Patch) takeBlock(remaining map[string][]string, key string, size int, raw bool) {
-	hexStrings, ok := remaining[key]
+func (p *Patch) takeBlock(unclaimedBlocks PatchRecord, key string, size int, raw bool) {
+	hexStrings, ok := unclaimedBlocks[key]
 	if !ok {
 		return
 	}
-	delete(remaining, key)
+	delete(unclaimedBlocks, key)
 	if raw || len(hexStrings) != size || hasLowercaseHex(hexStrings) {
 		p.retained[key] = slices.Clone(hexStrings)
 	}
