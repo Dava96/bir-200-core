@@ -1,6 +1,6 @@
 package eq
 
-// Frequency is the center frequency of a parametric EQ band, in hertz.
+// Frequency is the center frequency of a parametric EQ band in hertz.
 type Frequency float64
 
 const (
@@ -36,7 +36,7 @@ const (
 	Freq16000Hz    Frequency = 16000
 )
 
-// Frequencies returns the supported center frequencies in ALB index order.
+// Frequencies returns the permitted center frequencies. The byte in the .alb file is the index into this list.
 func Frequencies() []Frequency {
 	return []Frequency{
 		Freq20Hz, Freq25Hz, Freq31Point5Hz, Freq40Hz, Freq50Hz,

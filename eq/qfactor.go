@@ -1,6 +1,6 @@
 package eq
 
-// QFactor is the dimensionless ratio of center frequency to bandwidth.
+// QFactor is the ratio of center frequency to bandwidth. This ratio has no units.
 type QFactor float64
 
 const (
@@ -12,7 +12,7 @@ const (
 	QFactor16      QFactor = 16
 )
 
-// QFactors returns the supported Q values in ALB index order.
+// QFactors returns the permitted Q factors. The byte in the .alb file is the index into this list.
 func QFactors() []QFactor {
 	return []QFactor{QFactor0Point5, QFactor1, QFactor2, QFactor4, QFactor8, QFactor16}
 }

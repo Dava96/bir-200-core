@@ -6,7 +6,8 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
-// ALB block keys for memory and system EQ. Channel blocks append _A or _B.
+// PatchKey and SystemKey identify the memory EQ block and the system EQ block.
+// The key for each channel ends in _A or _B.
 const (
 	PatchKey  = "PATCH%EQ"
 	SystemKey = "SYSTEM%EQ"
@@ -19,8 +20,8 @@ const (
 	B
 )
 
-// Editor edits the supplied .alb slices in place. Keep their backing arrays
-// attached to the record for the lifetime of the editor.
+// Editor writes directly to the EQ blocks in the record.
+// Keep the original channel and link slices in the record while you use the editor.
 type Editor struct {
 	link     []string
 	channels [2][]string
@@ -42,8 +43,8 @@ func open(record map[string][]string, key string) (*Editor, error) {
 	return e, nil
 }
 
-// Linked reads the first byte of PATCH%EQ or SYSTEM%EQ. The enable switch
-// for each channel lives in the separate _A or _B block.
+// Linked reads the link switch from the first byte of PATCH%EQ or SYSTEM%EQ.
+// The first byte of each channel block contains the enable switch for that channel.
 func (e *Editor) Linked() (bool, error) {
 	if len(e.link) == 0 {
 		return false, fmt.Errorf("missing EQ link byte")
@@ -58,8 +59,8 @@ func (e *Editor) Linked() (bool, error) {
 	return raw == switchOn, nil
 }
 
-// SetLinked copies mapped parameters from A to B when enabling the link.
-// Unknown extension bytes stay with their original channels.
+// SetLinked copies the 22 parameters from channel A to channel B when the link changes from off to on.
+// Each channel keeps its extension bytes.
 func (e *Editor) SetLinked(linked bool) error {
 	previous, err := e.Linked()
 	if err != nil || previous == linked {
@@ -87,8 +88,8 @@ func (e *Editor) validate(ch Channel, p Parameter) error {
 	return nil
 }
 
-// Value returns Hz for frequency, the numeric Q factor, dB for gains and
-// levels, and 0 or 1 for the enable switch and mode.
+// Value returns the frequency in hertz or the gain or level in decibels.
+// For Q, Value returns the Q factor. For the enable switch and the mode, Value returns 0 or 1.
 func (e *Editor) Value(ch Channel, p Parameter) (float64, error) {
 	if err := e.validate(ch, p); err != nil {
 		return 0, err
@@ -100,7 +101,7 @@ func (e *Editor) Value(ch Channel, p Parameter) (float64, error) {
 	return p.decode(raw)
 }
 
-// Set updates one parameter, mirroring that parameter while linked.
+// Set changes one parameter. If the link is on, Set writes the value to both channels.
 func (e *Editor) Set(ch Channel, p Parameter, value float64) error {
 	if err := e.validate(ch, p); err != nil {
 		return err

@@ -1,2 +1,2 @@
-// Package bank handles IR-200 .alb backup files.
+// Package bank is for IR-200 backup files (.alb).
 package bank
