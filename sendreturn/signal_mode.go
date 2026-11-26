@@ -15,3 +15,9 @@ func (e *Editor) SignalMode() (SignalMode, error) {
 	return SignalMode(v), err
 }
 func (e *Editor) SetSignalMode(mode SignalMode) error { return e.Set(LoopMode, int(mode)) }
+
+func (b *Block) SignalMode() (SignalMode, error) {
+	v, err := b.Value(LoopMode)
+	return SignalMode(v), err
+}
+func (b *Block) SetSignalMode(mode SignalMode) error { return b.Set(LoopMode, int(mode)) }

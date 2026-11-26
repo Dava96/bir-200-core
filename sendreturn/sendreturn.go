@@ -35,59 +35,44 @@ func OpenPatch(record map[string][]string) (*Editor, error) {
 	return &Editor{block: block}, nil
 }
 
-func (e *Editor) maximum(p Parameter) (int, error) {
+func (e *Editor) field(p Parameter) ([]string, error) {
 	if len(e.block) < blockSize {
-		return 0, fmt.Errorf("%s: incomplete block", PatchKey)
+		return nil, fmt.Errorf("%s: incomplete block", PatchKey)
 	}
-	switch p {
-	case Switch:
-		return 1, nil
-	case LoopMode:
-		return int(DirectMixStereo), nil
-	case SendLevel, ReturnLevel:
-		return MaxLevel, nil
-	case Adjust:
-		return MaxAdjust, nil
-	case LoopPosition:
-		return int(PostEQ), nil
-	default:
-		return 0, fmt.Errorf("%s: invalid parameter offset %d", PatchKey, p)
+	if _, err := p.maximum(); err != nil {
+		return nil, err
 	}
+	return e.block[int(p) : int(p)+p.width()], nil
 }
 
 func (e *Editor) Value(p Parameter) (int, error) {
-	maxVal, err := e.maximum(p)
+	field, err := e.field(p)
 	if err != nil {
 		return 0, err
 	}
-	var raw byte
-	if p == SendLevel || p == ReturnLevel {
-		raw, err = hexbyte.ParseNibbles(e.block[p], e.block[p+1])
-	} else {
-		raw, err = hexbyte.Parse(e.block[p])
+	var b Block
+	for i, token := range field {
+		raw, err := hexbyte.Parse(token)
+		if err != nil {
+			return 0, fmt.Errorf("%s[%d]: %w", PatchKey, int(p)+i, err)
+		}
+		b.data[int(p)+i] = raw
 	}
-	if err != nil {
-		return 0, fmt.Errorf("%s[%d]: %w", PatchKey, p, err)
-	}
-	if int(raw) > maxVal {
-		return 0, fmt.Errorf("%s[%d]: value %d exceeds %d", PatchKey, p, raw, maxVal)
-	}
-	return int(raw), nil
+	return b.Value(p)
 }
 
-// Set writes one parameter. Each level uses two bytes with the high nibble first.
+// Set writes one parameter directly to the patch.
 func (e *Editor) Set(p Parameter, value int) error {
-	maxVal, err := e.maximum(p)
+	field, err := e.field(p)
 	if err != nil {
 		return err
 	}
-	if value < 0 || value > maxVal {
-		return fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchKey, p, value, maxVal)
+	var b Block
+	if err := b.Set(p, value); err != nil {
+		return err
 	}
-	if p == SendLevel || p == ReturnLevel {
-		e.block[p], e.block[p+1] = hexbyte.FormatNibbles(byte(value))
-	} else {
-		e.block[p] = hexbyte.Format(byte(value))
+	for i := range field {
+		field[i] = hexbyte.Format(b.data[int(p)+i])
 	}
 	return nil
 }
@@ -98,4 +83,12 @@ func (e *Editor) SetEnabled(enabled bool) error {
 		return e.Set(Switch, 1)
 	}
 	return e.Set(Switch, 0)
+}
+
+func (b *Block) Enabled() (bool, error) { v, err := b.Value(Switch); return v == 1, err }
+func (b *Block) SetEnabled(enabled bool) error {
+	if enabled {
+		return b.Set(Switch, 1)
+	}
+	return b.Set(Switch, 0)
 }

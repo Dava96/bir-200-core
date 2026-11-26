@@ -13,3 +13,9 @@ func (e *Editor) Position() (Position, error) {
 	return Position(v), err
 }
 func (e *Editor) SetPosition(position Position) error { return e.Set(LoopPosition, int(position)) }
+
+func (b *Block) Position() (Position, error) {
+	v, err := b.Value(LoopPosition)
+	return Position(v), err
+}
+func (b *Block) SetPosition(position Position) error { return b.Set(LoopPosition, int(position)) }
