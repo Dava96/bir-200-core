@@ -11,9 +11,9 @@ import (
 )
 
 // DecodePatch reads a patch independently of the source record.
-func DecodePatch(record PatchRecord) (*Patch, error) {
-	unclaimedBlocks := maps.Clone(record)
-	patch := &Patch{retained: make(PatchRecord)}
+func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
+	unclaimedBlocks := maps.Clone(blocks)
+	patch := &Patch{retained: make(EncodedBlocks)}
 	if err := patch.decodeAmplifier(unclaimedBlocks); err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func DecodePatch(record PatchRecord) (*Patch, error) {
 	return patch, nil
 }
 
-func (p *Patch) decodeAmplifier(unclaimedBlocks PatchRecord) error {
+func (p *Patch) decodeAmplifier(unclaimedBlocks EncodedBlocks) error {
 	block, err := amp.Decode(unclaimedBlocks[amp.PatchKey])
 	p.takeBlock(unclaimedBlocks, amp.PatchKey, amp.BlockSize, err != nil)
 	if err != nil {
@@ -41,7 +41,7 @@ func (p *Patch) decodeAmplifier(unclaimedBlocks PatchRecord) error {
 	return nil
 }
 
-func (p *Patch) decodeEqualizer(unclaimedBlocks PatchRecord) error {
+func (p *Patch) decodeEqualizer(unclaimedBlocks EncodedBlocks) error {
 	block, err := eq.Decode(unclaimedBlocks)
 	p.takeBlock(unclaimedBlocks, eq.PatchKey, 1, err != nil)
 	p.takeBlock(unclaimedBlocks, eq.PatchKey+"_A", eq.ChannelSize, err != nil)
@@ -54,7 +54,7 @@ func (p *Patch) decodeEqualizer(unclaimedBlocks PatchRecord) error {
 	return nil
 }
 
-func (p *Patch) decodeEffectsLoop(unclaimedBlocks PatchRecord) error {
+func (p *Patch) decodeEffectsLoop(unclaimedBlocks EncodedBlocks) error {
 	block, err := sendreturn.Decode(unclaimedBlocks[sendreturn.PatchKey])
 	p.takeBlock(unclaimedBlocks, sendreturn.PatchKey, sendreturn.BlockSize, err != nil)
 	if err != nil {
@@ -67,7 +67,7 @@ func (p *Patch) decodeEffectsLoop(unclaimedBlocks PatchRecord) error {
 
 // takeBlock removes a known key from the working map. It keeps a private copy
 // if the editor needs the original text or the block contains extra hexadecimal strings.
-func (p *Patch) takeBlock(unclaimedBlocks PatchRecord, key string, size int, raw bool) {
+func (p *Patch) takeBlock(unclaimedBlocks EncodedBlocks, key string, size int, raw bool) {
 	hexStrings, ok := unclaimedBlocks[key]
 	if !ok {
 		return

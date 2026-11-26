@@ -13,9 +13,9 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-func sample() bank.PatchRecord {
+func sample() bank.EncodedBlocks {
 	channel := strings.Fields("00 00 14 14 14 0E 01 14 17 01 14 14 14 14 14 14 14 14 14 14 14 14")
-	return bank.PatchRecord{
+	return bank.EncodedBlocks{
 		amp.PatchKey: strings.Fields("01 37 31 3D 38 47 01 00 32"),
 		eq.PatchKey:  {"01"}, eq.PatchKey + "_A": channel, eq.PatchKey + "_B": slices.Clone(channel),
 		sendreturn.PatchKey: strings.Fields("00 00 06 04 06 04 00 00"),
