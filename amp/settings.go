@@ -1,6 +1,6 @@
 package amp
 
-// Model is the amplifier model selected by the first PATCH%AMP byte.
+// Model identifies the amplifier model. The first byte of PATCH%AMP contains this value.
 type Model uint8
 
 const (
@@ -25,7 +25,7 @@ func (e *Editor) Model() (Model, error) {
 
 func (e *Editor) SetModel(model Model) error { return e.Set(ModelType, int(model)) }
 
-// GainSetting selects the low, middle or high gain stage.
+// GainSetting selects the low, middle, or high gain setting.
 type GainSetting uint8
 
 const (

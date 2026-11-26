@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// Parameter identifies one byte in a channel block.
+// Parameter is the byte offset of a setting in a channel block.
 type Parameter uint8
 
 const (
@@ -99,7 +99,7 @@ func (p Parameter) encode(value float64) (byte, error) {
 	}
 }
 
-// MidBand selects a parametric EQ band.
+// MidBand selects the low-mid or high-mid band of the parametric equalizer.
 type MidBand uint8
 
 const (
@@ -114,6 +114,6 @@ func (b MidBand) parameters() (frequency, q Parameter) {
 	case HighMid:
 		return HighMidFrequency, HighMidQ
 	default:
-		return parameterCount, parameterCount // rejected by Editor.validate
+		return parameterCount, parameterCount // Editor.validate returns an error for this offset.
 	}
 }

@@ -9,7 +9,7 @@ import (
 )
 
 func TestOffsetsAndUnits(t *testing.T) {
-	// Independent expected ALB tokens, in the documented channel order.
+	// The expected bytes follow the parameter order in the channel block.
 	cases := []struct {
 		p     eq.Parameter
 		value float64
@@ -112,7 +112,7 @@ func TestLinkRejectsMalformedSourceBeforeCopy(t *testing.T) {
 	for _, key := range []string{eq.PatchKey, eq.SystemKey} {
 		t.Run(key, func(t *testing.T) {
 			data, e := openFixture(t, key)
-			data[key+"_A"][eq.LowGain] = "28" // An earlier token would overwrite B during a partial copy.
+			data[key+"_A"][eq.LowGain] = "28" // This value makes a partial copy to channel B visible.
 			data[key+"_A"][eq.Band16kHz] = "XY"
 			before := clone(data)
 			if err := e.SetLinked(true); err == nil {

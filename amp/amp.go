@@ -7,10 +7,10 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
-// PatchKey is the amplifier block in a userPatch record.
+// PatchKey identifies the amplifier block in a userPatch record.
 const PatchKey = "PATCH%AMP"
 
-// Parameter is a byte offset within the amplifier block.
+// Parameter is the byte offset of a setting in the amplifier block.
 type Parameter uint8
 
 const (
@@ -28,7 +28,7 @@ const (
 
 const (
 	MaxGain  = 120
-	MaxLevel = 100 // Also applies to the three tone controls and solo level.
+	MaxLevel = 100 // MaxLevel also applies to bass, middle, treble, and solo level.
 )
 
 func (p Parameter) maximum() int {
@@ -48,11 +48,11 @@ func (p Parameter) maximum() int {
 	}
 }
 
-// Editor holds a view of the patch's original block and edits it in place.
+// Editor writes directly to the amplifier block in the patch.
 type Editor struct{ block []string }
 
-// OpenPatch accepts extended blocks and defers value validation to individual
-// reads and writes so an unfamiliar field does not prevent unrelated edits.
+// OpenPatch accepts blocks with nine or more bytes.
+// The editor examines each parameter value only when you read or write that parameter.
 func OpenPatch(record map[string][]string) (*Editor, error) {
 	block := record[PatchKey]
 	if len(block) < int(parameterCount) {
@@ -82,7 +82,7 @@ func (e *Editor) Value(p Parameter) (int, error) {
 	return int(raw), nil
 }
 
-// Set validates and rewrites only the selected parameter.
+// Set writes the new value to one parameter. If the value is outside the permitted range, Set returns an error.
 func (e *Editor) Set(p Parameter, value int) error {
 	if err := e.validateOffset(p); err != nil {
 		return err
