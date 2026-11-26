@@ -1,0 +1,86 @@
+package sendreturn_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"unsafe"
+
+	"github.com/Dava96/bir-200-core/sendreturn"
+)
+
+func TestBlockSizeAndCopy(t *testing.T) {
+	if size := unsafe.Sizeof(sendreturn.Block{}); size != 8 {
+		t.Fatalf("Block occupies %d bytes", size)
+	}
+	tokens := strings.Fields("00 00 06 04 06 04 00 00")
+	original, err := sendreturn.Decode(tokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := original
+	if err := edited.Set(sendreturn.SendLevel, 150); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := original.Value(sendreturn.SendLevel); err != nil || v != 100 {
+		t.Fatal(v, err)
+	}
+	if err := edited.WriteTo(tokens); err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Fields("00 00 09 06 06 04 00 00"); !slices.Equal(tokens, want) {
+		t.Fatal(tokens)
+	}
+}
+
+func TestBlockPreservesUnknownValues(t *testing.T) {
+	tokens := strings.Fields("00 fe 00 10 06 04 00 00 extra")
+	b, err := sendreturn.Decode(tokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.SignalMode(); err == nil {
+		t.Fatal("accepted unknown signal mode")
+	}
+	if _, err := b.Value(sendreturn.SendLevel); err == nil {
+		t.Fatal("accepted invalid nibble")
+	}
+	before := b
+	if err := b.Set(sendreturn.ReturnLevel, 201); err == nil || b != before {
+		t.Fatal("accepted invalid edit")
+	}
+	if err := b.SetPosition(sendreturn.PostEQ); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.WriteTo(tokens); err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Fields("00 fe 00 10 06 04 00 01 extra"); !slices.Equal(tokens, want) {
+		t.Fatal(tokens)
+	}
+}
+
+func TestBlockConversionErrors(t *testing.T) {
+	tokens := strings.Fields("01 03 XY 00 06 04 00 01")
+	before := slices.Clone(tokens)
+	for _, input := range [][]string{tokens, tokens[:7]} {
+		if b, err := sendreturn.Decode(input); err == nil || b != (sendreturn.Block{}) {
+			t.Fatal("accepted incomplete or malformed input")
+		}
+	}
+	var b sendreturn.Block
+	if err := b.WriteTo(tokens[:7]); err == nil || !slices.Equal(tokens, before) {
+		t.Fatal("short write changed the record")
+	}
+	e, err := sendreturn.OpenPatch(map[string][]string{sendreturn.PatchKey: tokens})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	before[0] = "00"
+	if !slices.Equal(tokens, before) {
+		t.Fatal("edit changed unrelated data")
+	}
+}
