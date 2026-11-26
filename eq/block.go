@@ -14,7 +14,7 @@ type Block struct {
 	channels [2][parameterCount]byte
 }
 
-func DecodePatch(record map[string][]string) (Block, error)  { return decode(record, PatchKey) }
+func Decode(record map[string][]string) (Block, error)       { return decode(record, PatchKey) }
 func DecodeSystem(record map[string][]string) (Block, error) { return decode(record, SystemKey) }
 func decode(record map[string][]string, key string) (Block, error) {
 	var b Block
@@ -34,8 +34,8 @@ func decode(record map[string][]string, key string) (Block, error) {
 	return b, nil
 }
 
-func (b *Block) WritePatch(record map[string][]string) error  { return b.write(record, PatchKey) }
-func (b *Block) WriteSystem(record map[string][]string) error { return b.write(record, SystemKey) }
+func (b *Block) Encode(record map[string][]string) error       { return b.write(record, PatchKey) }
+func (b *Block) EncodeSystem(record map[string][]string) error { return b.write(record, SystemKey) }
 func (b *Block) write(record map[string][]string, key string) error {
 	// Validate all three lengths before the first write.
 	dst, err := open(record, key)

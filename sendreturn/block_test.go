@@ -25,7 +25,7 @@ func TestBlockSizeAndCopy(t *testing.T) {
 	if v, err := original.Value(sendreturn.SendLevel); err != nil || v != 100 {
 		t.Fatal(v, err)
 	}
-	if err := edited.WriteTo(tokens); err != nil {
+	if err := edited.Encode(tokens); err != nil {
 		t.Fatal(err)
 	}
 	if want := strings.Fields("00 00 09 06 06 04 00 00"); !slices.Equal(tokens, want) {
@@ -52,7 +52,7 @@ func TestBlockPreservesUnknownValues(t *testing.T) {
 	if err := b.SetPosition(sendreturn.PostEQ); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.WriteTo(tokens); err != nil {
+	if err := b.Encode(tokens); err != nil {
 		t.Fatal(err)
 	}
 	if want := strings.Fields("00 fe 00 10 06 04 00 01 extra"); !slices.Equal(tokens, want) {
@@ -69,7 +69,7 @@ func TestBlockConversionErrors(t *testing.T) {
 		}
 	}
 	var b sendreturn.Block
-	if err := b.WriteTo(tokens[:7]); err == nil || !slices.Equal(tokens, before) {
+	if err := b.Encode(tokens[:7]); err == nil || !slices.Equal(tokens, before) {
 		t.Fatal("short write changed the record")
 	}
 	e, err := sendreturn.OpenPatch(map[string][]string{sendreturn.PatchKey: tokens})

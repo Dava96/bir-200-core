@@ -26,7 +26,7 @@ func DecodePatch(record map[string][]string) (*Patch, error) {
 }
 
 func (p *Patch) decodeAmplifier(remaining map[string][]string) error {
-	block, err := amp.DecodePatch(remaining)
+	block, err := amp.Decode(remaining[amp.PatchKey])
 	p.takeBlock(remaining, amp.PatchKey, amp.BlockSize, err != nil)
 	if err != nil {
 		p.rawAmp, err = amp.OpenPatch(p.retained)
@@ -37,7 +37,7 @@ func (p *Patch) decodeAmplifier(remaining map[string][]string) error {
 }
 
 func (p *Patch) decodeEqualizer(remaining map[string][]string) error {
-	block, err := eq.DecodePatch(remaining)
+	block, err := eq.Decode(remaining)
 	p.takeBlock(remaining, eq.PatchKey, 1, err != nil)
 	p.takeBlock(remaining, eq.PatchKey+"_A", eq.ChannelSize, err != nil)
 	p.takeBlock(remaining, eq.PatchKey+"_B", eq.ChannelSize, err != nil)
@@ -50,7 +50,7 @@ func (p *Patch) decodeEqualizer(remaining map[string][]string) error {
 }
 
 func (p *Patch) decodeEffectsLoop(remaining map[string][]string) error {
-	block, err := sendreturn.DecodePatch(remaining)
+	block, err := sendreturn.Decode(remaining[sendreturn.PatchKey])
 	p.takeBlock(remaining, sendreturn.PatchKey, sendreturn.BlockSize, err != nil)
 	if err != nil {
 		p.rawEffectsLoop, err = sendreturn.OpenPatch(p.retained)

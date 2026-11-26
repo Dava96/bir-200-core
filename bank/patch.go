@@ -92,7 +92,7 @@ func (p *Patch) Record() (map[string][]string, error) {
 	}
 	if p.rawAmp == nil {
 		reserve(out, amp.PatchKey, amp.BlockSize)
-		if err := p.amplifier.WriteTo(out[amp.PatchKey]); err != nil {
+		if err := p.amplifier.Encode(out[amp.PatchKey]); err != nil {
 			return nil, err
 		}
 	}
@@ -101,13 +101,13 @@ func (p *Patch) Record() (map[string][]string, error) {
 		for _, key := range []string{eq.PatchKey + "_A", eq.PatchKey + "_B"} {
 			reserve(out, key, eq.ChannelSize)
 		}
-		if err := p.equalizer.WritePatch(out); err != nil {
+		if err := p.equalizer.Encode(out); err != nil {
 			return nil, err
 		}
 	}
 	if p.rawEffectsLoop == nil {
 		reserve(out, sendreturn.PatchKey, sendreturn.BlockSize)
-		if err := p.effectsLoop.WriteTo(out[sendreturn.PatchKey]); err != nil {
+		if err := p.effectsLoop.Encode(out[sendreturn.PatchKey]); err != nil {
 			return nil, err
 		}
 	}

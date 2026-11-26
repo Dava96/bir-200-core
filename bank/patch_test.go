@@ -137,7 +137,7 @@ func TestSystemEQBlock(t *testing.T) {
 	if got, _ := before.Value(eq.B, eq.LowGain); got != 0 {
 		t.Fatal("block copy shares data")
 	}
-	if err := b.WriteSystem(system); err != nil {
+	if err := b.EncodeSystem(system); err != nil {
 		t.Fatal(err)
 	}
 	if system[eq.SystemKey+"_B"][2] != "19" {
@@ -145,7 +145,7 @@ func TestSystemEQBlock(t *testing.T) {
 	}
 	system[eq.SystemKey][0] = "00"
 	delete(system, eq.SystemKey+"_B")
-	if err := b.WriteSystem(system); err == nil || system[eq.SystemKey][0] != "00" {
+	if err := b.EncodeSystem(system); err == nil || system[eq.SystemKey][0] != "00" {
 		t.Fatal("incomplete destination accepted or modified")
 	}
 }

@@ -9,11 +9,6 @@ import (
 // Block stores the eight bytes of PATCH%SR. A copy has its own settings.
 type Block struct{ data [BlockSize]byte }
 
-// DecodePatch reads the known settings from a userPatch record.
-func DecodePatch(record map[string][]string) (Block, error) {
-	return Decode(record[PatchKey])
-}
-
 // Decode reads the first eight tokens. It accepts unknown parameter values.
 // Use OpenPatch for individual edits if a token contains invalid hexadecimal text.
 func Decode(tokens []string) (Block, error) {
@@ -24,9 +19,9 @@ func Decode(tokens []string) (Block, error) {
 	return b, nil
 }
 
-// WriteTo writes the eight bytes to an existing block. It keeps the spelling
+// Encode writes the eight bytes to an existing block. It keeps the spelling
 // of equivalent tokens and preserves all tokens after the block.
-func (b Block) WriteTo(tokens []string) error {
+func (b Block) Encode(tokens []string) error {
 	if len(tokens) < BlockSize {
 		return fmt.Errorf("%s: need %d tokens, got %d", PatchKey, BlockSize, len(tokens))
 	}
@@ -91,3 +86,8 @@ func (b *Block) Set(p Parameter, value int) error {
 	}
 	return nil
 }
+
+// WriteTo writes the effects loop settings to tokens.
+//
+// Deprecated: Use Encode.
+func (b Block) WriteTo(tokens []string) error { return b.Encode(tokens) }
