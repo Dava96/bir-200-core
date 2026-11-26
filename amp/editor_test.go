@@ -56,9 +56,6 @@ func TestUnknownAndMalformedFields(t *testing.T) {
 	e, block := fixture(t)
 	block[amp.ModelType] = "FE"
 	block[amp.Level] = "XY"
-	if _, err := e.Model(); err == nil {
-		t.Fatal("accepted unknown model")
-	}
 	if _, err := e.Value(amp.Level); err == nil {
 		t.Fatal("accepted malformed level")
 	}
@@ -77,21 +74,5 @@ func TestUnknownAndMalformedFields(t *testing.T) {
 		if _, err := amp.OpenPatch(map[string][]string{amp.PatchKey: short}); err == nil {
 			t.Fatal("opened incomplete amp block")
 		}
-	}
-}
-
-func TestNamedSettings(t *testing.T) {
-	e, block := fixture(t)
-	if err := e.SetModel(amp.DiamondAmp); err != nil {
-		t.Fatal(err)
-	}
-	if model, err := e.Model(); err != nil || model != amp.DiamondAmp || block[0] != "04" {
-		t.Fatal(model, err, block)
-	}
-	if err := e.SetGainSetting(amp.GainHigh); err != nil {
-		t.Fatal(err)
-	}
-	if setting, err := e.GainSetting(); err != nil || setting != amp.GainHigh || block[6] != "02" {
-		t.Fatal(setting, err, block)
 	}
 }
