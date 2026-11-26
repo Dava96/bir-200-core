@@ -1,10 +1,10 @@
 package amp
 
-// AmpModel identifies the amplifier model. The first byte of PATCH%AMP contains this value.
-type AmpModel uint8
+// Model identifies the amplifier model. The first byte of PATCH%AMP contains this value.
+type Model uint8
 
 const (
-	Thru AmpModel = iota
+	Thru Model = iota
 	Natural
 	JC120
 	TwinCombo
@@ -18,12 +18,12 @@ const (
 	ConcertBass
 )
 
-func (e *Editor) Model() (AmpModel, error) {
+func (e *Editor) Model() (Model, error) {
 	value, err := e.Value(ModelType)
-	return AmpModel(value), err
+	return Model(value), err
 }
 
-func (e *Editor) SetModel(model AmpModel) error { return e.Set(ModelType, int(model)) }
+func (e *Editor) SetModel(model Model) error { return e.Set(ModelType, int(model)) }
 
 // GainSetting selects the low, middle, or high gain setting.
 type GainSetting uint8
