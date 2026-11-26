@@ -12,53 +12,53 @@ import (
 
 // DecodePatch reads a patch independently of the source record.
 func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
-	unclaimedBlocks := maps.Clone(blocks)
-	patch := &Patch{retained: make(EncodedBlocks)}
-	if err := patch.decodeAmplifier(unclaimedBlocks); err != nil {
+	unprocessedBlocks := maps.Clone(blocks)
+	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
+	if err := patch.decodeAmplifier(unprocessedBlocks); err != nil {
 		return nil, err
 	}
-	if err := patch.decodeEqualizer(unclaimedBlocks); err != nil {
+	if err := patch.decodeEqualizer(unprocessedBlocks); err != nil {
 		return nil, err
 	}
-	if err := patch.decodeEffectsLoop(unclaimedBlocks); err != nil {
+	if err := patch.decodeEffectsLoop(unprocessedBlocks); err != nil {
 		return nil, err
 	}
 
-	for blockKey, hexStrings := range unclaimedBlocks {
-		patch.retained[blockKey] = slices.Clone(hexStrings)
+	for blockKey, hexStrings := range unprocessedBlocks {
+		patch.preservedBlocks[blockKey] = slices.Clone(hexStrings)
 	}
 	return patch, nil
 }
 
-func (p *Patch) decodeAmplifier(unclaimedBlocks EncodedBlocks) error {
-	block, err := amp.Decode(unclaimedBlocks[amp.PatchKey])
-	p.takeBlock(unclaimedBlocks, amp.PatchKey, amp.BlockSize, err != nil)
+func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
+	block, err := amp.Decode(unprocessedBlocks[amp.PatchKey])
+	p.takeBlock(unprocessedBlocks, amp.PatchKey, amp.BlockSize, err != nil)
 	if err != nil {
-		p.rawAmp, err = amp.OpenPatch(p.retained)
+		p.rawAmp, err = amp.OpenPatch(p.preservedBlocks)
 		return err
 	}
 	p.amplifier = block
 	return nil
 }
 
-func (p *Patch) decodeEqualizer(unclaimedBlocks EncodedBlocks) error {
-	block, err := eq.Decode(unclaimedBlocks)
-	p.takeBlock(unclaimedBlocks, eq.PatchKey, 1, err != nil)
-	p.takeBlock(unclaimedBlocks, eq.PatchKey+"_A", eq.ChannelSize, err != nil)
-	p.takeBlock(unclaimedBlocks, eq.PatchKey+"_B", eq.ChannelSize, err != nil)
+func (p *Patch) decodeEqualizer(unprocessedBlocks EncodedBlocks) error {
+	block, err := eq.Decode(unprocessedBlocks)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey, 1, err != nil)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_A", eq.ChannelSize, err != nil)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_B", eq.ChannelSize, err != nil)
 	if err != nil {
-		p.rawEQ, err = eq.OpenPatch(p.retained)
+		p.rawEQ, err = eq.OpenPatch(p.preservedBlocks)
 		return err
 	}
 	p.equalizer = block
 	return nil
 }
 
-func (p *Patch) decodeEffectsLoop(unclaimedBlocks EncodedBlocks) error {
-	block, err := sendreturn.Decode(unclaimedBlocks[sendreturn.PatchKey])
-	p.takeBlock(unclaimedBlocks, sendreturn.PatchKey, sendreturn.BlockSize, err != nil)
+func (p *Patch) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
+	block, err := sendreturn.Decode(unprocessedBlocks[sendreturn.PatchKey])
+	p.takeBlock(unprocessedBlocks, sendreturn.PatchKey, sendreturn.BlockSize, err != nil)
 	if err != nil {
-		p.rawEffectsLoop, err = sendreturn.OpenPatch(p.retained)
+		p.rawEffectsLoop, err = sendreturn.OpenPatch(p.preservedBlocks)
 		return err
 	}
 	p.effectsLoop = block
@@ -67,14 +67,14 @@ func (p *Patch) decodeEffectsLoop(unclaimedBlocks EncodedBlocks) error {
 
 // takeBlock removes a known key from the working map. It keeps a private copy
 // if the editor needs the original text or the block contains extra hexadecimal strings.
-func (p *Patch) takeBlock(unclaimedBlocks EncodedBlocks, key string, size int, raw bool) {
-	hexStrings, ok := unclaimedBlocks[key]
+func (p *Patch) takeBlock(unprocessedBlocks EncodedBlocks, key string, size int, raw bool) {
+	hexStrings, ok := unprocessedBlocks[key]
 	if !ok {
 		return
 	}
-	delete(unclaimedBlocks, key)
+	delete(unprocessedBlocks, key)
 	if raw || len(hexStrings) != size || hasLowercaseHex(hexStrings) {
-		p.retained[key] = slices.Clone(hexStrings)
+		p.preservedBlocks[key] = slices.Clone(hexStrings)
 	}
 }
 

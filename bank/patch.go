@@ -53,13 +53,13 @@ type EncodedBlocks map[string][]HexString
 
 // Patch owns one userPatch record. Use DecodePatch to load it.
 type Patch struct {
-	amplifier      amp.Block
-	equalizer      eq.Block
-	effectsLoop    sendreturn.Block
-	retained       EncodedBlocks
-	rawAmp         *amp.Editor
-	rawEQ          *eq.Editor
-	rawEffectsLoop *sendreturn.Editor
+	amplifier       amp.Block
+	equalizer       eq.Block
+	effectsLoop     sendreturn.Block
+	preservedBlocks EncodedBlocks
+	rawAmp          *amp.Editor
+	rawEQ           *eq.Editor
+	rawEffectsLoop  *sendreturn.Editor
 }
 
 func (p *Patch) Amp() Amplifier {
@@ -89,11 +89,11 @@ func reserve(record EncodedBlocks, key string, size int) {
 
 // Record returns an independent record for the userPatch array in an .alb file.
 func (p *Patch) Record() (EncodedBlocks, error) {
-	if p.retained == nil {
+	if p.preservedBlocks == nil {
 		return nil, fmt.Errorf("patch has no source record")
 	}
-	out := make(EncodedBlocks, len(p.retained)+5)
-	for k, v := range p.retained {
+	out := make(EncodedBlocks, len(p.preservedBlocks)+5)
+	for k, v := range p.preservedBlocks {
 		out[k] = slices.Clone(v)
 	}
 	if p.rawAmp == nil {
