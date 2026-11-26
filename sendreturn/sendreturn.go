@@ -51,8 +51,8 @@ func (e *Editor) Value(p Parameter) (int, error) {
 		return 0, err
 	}
 	var b Block
-	for i, token := range field {
-		raw, err := hexbyte.Parse(token)
+	for i, hexString := range field {
+		raw, err := hexbyte.Parse(hexString)
 		if err != nil {
 			return 0, fmt.Errorf("%s[%d]: %w", PatchKey, int(p)+i, err)
 		}

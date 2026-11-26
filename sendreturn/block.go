@@ -9,23 +9,23 @@ import (
 // Block stores the eight bytes of PATCH%SR. A copy has its own settings.
 type Block struct{ data [BlockSize]byte }
 
-// Decode reads the first eight tokens. It accepts unknown parameter values.
-// Use OpenPatch for individual edits if a token contains invalid hexadecimal text.
-func Decode(tokens []string) (Block, error) {
+// Decode reads the first eight hexadecimal strings. It accepts unknown parameter values.
+// Use OpenPatch for individual edits if a hexadecimal string is malformed.
+func Decode(hexStrings []string) (Block, error) {
 	var b Block
-	if err := hexbyte.Read(PatchKey, tokens, b.data[:]); err != nil {
+	if err := hexbyte.Read(PatchKey, hexStrings, b.data[:]); err != nil {
 		return Block{}, err
 	}
 	return b, nil
 }
 
 // Encode writes the eight bytes to an existing block. It keeps the spelling
-// of equivalent tokens and preserves all tokens after the block.
-func (b Block) Encode(tokens []string) error {
-	if len(tokens) < BlockSize {
-		return fmt.Errorf("%s: need %d tokens, got %d", PatchKey, BlockSize, len(tokens))
+// of equivalent hexadecimal strings and preserves all hexadecimal strings after the block.
+func (b Block) Encode(hexStrings []string) error {
+	if len(hexStrings) < BlockSize {
+		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", PatchKey, BlockSize, len(hexStrings))
 	}
-	hexbyte.Write(tokens, b.data[:])
+	hexbyte.Write(hexStrings, b.data[:])
 	return nil
 }
 
@@ -87,7 +87,7 @@ func (b *Block) Set(p Parameter, value int) error {
 	return nil
 }
 
-// WriteTo writes the effects loop settings to tokens.
+// WriteTo writes the effects loop settings to hexadecimal strings.
 //
 // Deprecated: Use Encode.
-func (b Block) WriteTo(tokens []string) error { return b.Encode(tokens) }
+func (b Block) WriteTo(hexStrings []string) error { return b.Encode(hexStrings) }

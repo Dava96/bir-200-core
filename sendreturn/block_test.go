@@ -13,8 +13,8 @@ func TestBlockSizeAndCopy(t *testing.T) {
 	if size := unsafe.Sizeof(sendreturn.Block{}); size != 8 {
 		t.Fatalf("Block occupies %d bytes", size)
 	}
-	tokens := strings.Fields("00 00 06 04 06 04 00 00")
-	original, err := sendreturn.Decode(tokens)
+	hexStrings := strings.Fields("00 00 06 04 06 04 00 00")
+	original, err := sendreturn.Decode(hexStrings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,17 +25,17 @@ func TestBlockSizeAndCopy(t *testing.T) {
 	if v, err := original.Value(sendreturn.SendLevel); err != nil || v != 100 {
 		t.Fatal(v, err)
 	}
-	if err := edited.Encode(tokens); err != nil {
+	if err := edited.Encode(hexStrings); err != nil {
 		t.Fatal(err)
 	}
-	if want := strings.Fields("00 00 09 06 06 04 00 00"); !slices.Equal(tokens, want) {
-		t.Fatal(tokens)
+	if want := strings.Fields("00 00 09 06 06 04 00 00"); !slices.Equal(hexStrings, want) {
+		t.Fatal(hexStrings)
 	}
 }
 
 func TestBlockPreservesUnknownValues(t *testing.T) {
-	tokens := strings.Fields("00 fe 00 10 06 04 00 00 extra")
-	b, err := sendreturn.Decode(tokens)
+	hexStrings := strings.Fields("00 fe 00 10 06 04 00 00 extra")
+	b, err := sendreturn.Decode(hexStrings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,27 +52,27 @@ func TestBlockPreservesUnknownValues(t *testing.T) {
 	if err := b.SetPosition(sendreturn.PostEQ); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Encode(tokens); err != nil {
+	if err := b.Encode(hexStrings); err != nil {
 		t.Fatal(err)
 	}
-	if want := strings.Fields("00 fe 00 10 06 04 00 01 extra"); !slices.Equal(tokens, want) {
-		t.Fatal(tokens)
+	if want := strings.Fields("00 fe 00 10 06 04 00 01 extra"); !slices.Equal(hexStrings, want) {
+		t.Fatal(hexStrings)
 	}
 }
 
 func TestBlockConversionErrors(t *testing.T) {
-	tokens := strings.Fields("01 03 XY 00 06 04 00 01")
-	before := slices.Clone(tokens)
-	for _, input := range [][]string{tokens, tokens[:7]} {
+	hexStrings := strings.Fields("01 03 XY 00 06 04 00 01")
+	before := slices.Clone(hexStrings)
+	for _, input := range [][]string{hexStrings, hexStrings[:7]} {
 		if b, err := sendreturn.Decode(input); err == nil || b != (sendreturn.Block{}) {
 			t.Fatal("accepted incomplete or malformed input")
 		}
 	}
 	var b sendreturn.Block
-	if err := b.Encode(tokens[:7]); err == nil || !slices.Equal(tokens, before) {
+	if err := b.Encode(hexStrings[:7]); err == nil || !slices.Equal(hexStrings, before) {
 		t.Fatal("short write changed the record")
 	}
-	e, err := sendreturn.OpenPatch(map[string][]string{sendreturn.PatchKey: tokens})
+	e, err := sendreturn.OpenPatch(map[string][]string{sendreturn.PatchKey: hexStrings})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestBlockConversionErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	before[0] = "00"
-	if !slices.Equal(tokens, before) {
+	if !slices.Equal(hexStrings, before) {
 		t.Fatal("edit changed unrelated data")
 	}
 }

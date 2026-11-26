@@ -19,8 +19,8 @@ func DecodePatch(record map[string][]string) (*Patch, error) {
 			return nil, err
 		}
 	}
-	for key, tokens := range remaining {
-		p.retained[key] = slices.Clone(tokens)
+	for key, hexStrings := range remaining {
+		p.retained[key] = slices.Clone(hexStrings)
 	}
 	return p, nil
 }
@@ -61,21 +61,21 @@ func (p *Patch) decodeEffectsLoop(remaining map[string][]string) error {
 }
 
 // takeBlock removes a known key from the working map. It keeps a private copy
-// if the editor needs the original text or the block contains extra tokens.
+// if the editor needs the original text or the block contains extra hexadecimal strings.
 func (p *Patch) takeBlock(remaining map[string][]string, key string, size int, raw bool) {
-	tokens, ok := remaining[key]
+	hexStrings, ok := remaining[key]
 	if !ok {
 		return
 	}
 	delete(remaining, key)
-	if raw || len(tokens) != size || hasLowercaseHex(tokens) {
-		p.retained[key] = slices.Clone(tokens)
+	if raw || len(hexStrings) != size || hasLowercaseHex(hexStrings) {
+		p.retained[key] = slices.Clone(hexStrings)
 	}
 }
 
-func hasLowercaseHex(tokens []string) bool {
-	for _, token := range tokens {
-		if strings.ContainsAny(token, "abcdef") {
+func hasLowercaseHex(hexStrings []string) bool {
+	for _, hexString := range hexStrings {
+		if strings.ContainsAny(hexString, "abcdef") {
 			return true
 		}
 	}

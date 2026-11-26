@@ -6,14 +6,14 @@ import (
 	"strconv"
 )
 
-func Parse(token string) (byte, error) {
-	if len(token) == 2 {
-		n, err := strconv.ParseUint(token, 16, 8)
+func Parse(hexString string) (byte, error) {
+	if len(hexString) == 2 {
+		n, err := strconv.ParseUint(hexString, 16, 8)
 		if err == nil {
 			return byte(n), nil
 		}
 	}
-	return 0, fmt.Errorf("invalid hex byte %q", token)
+	return 0, fmt.Errorf("invalid hexadecimal string %q", hexString)
 }
 
 func Format(value byte) string { return fmt.Sprintf("%02X", value) }

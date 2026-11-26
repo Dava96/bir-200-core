@@ -41,8 +41,8 @@ func TestCompactPatch(t *testing.T) {
 	if _, ok := p.EQ().(*eq.Block); !ok {
 		t.Fatal("expected compact EQ")
 	}
-	for _, tokens := range record {
-		clear(tokens)
+	for _, hexStrings := range record {
+		clear(hexStrings)
 	}
 	if err := p.Amp().SetModel(amp.ConcertBass); err != nil {
 		t.Fatal(err)

@@ -11,9 +11,9 @@ import (
 func TestOffsetsAndUnits(t *testing.T) {
 	// The expected bytes follow the parameter order in the channel block.
 	cases := []struct {
-		p     eq.Parameter
-		value float64
-		token string
+		p         eq.Parameter
+		value     float64
+		hexString string
 	}{
 		{eq.Enabled, 1, "01"}, {eq.Mode, eq.Graphic, "01"}, {eq.LowGain, -20, "00"},
 		{eq.HighGain, 20, "28"}, {eq.ParametricLevel, 1, "15"}, {eq.LowMidFrequency, float64(eq.Freq31Point5Hz), "02"},
@@ -27,7 +27,7 @@ func TestOffsetsAndUnits(t *testing.T) {
 		data, e := openFixture(t, key)
 		for offset, c := range cases {
 			want := clone(data)
-			want[key+"_B"][offset] = c.token
+			want[key+"_B"][offset] = c.hexString
 			if err := e.Set(eq.B, c.p, c.value); err != nil {
 				t.Fatal(err)
 			}
@@ -92,8 +92,8 @@ func TestInvalidEditsAreAtomic(t *testing.T) {
 	if !reflect.DeepEqual(data, want) {
 		t.Fatal("invalid edit changed data")
 	}
-	for _, token := range []string{"02", "XY", "1"} {
-		data[key][0] = token
+	for _, hexString := range []string{"02", "XY", "1"} {
+		data[key][0] = hexString
 		want := clone(data)
 		if err := e.Set(eq.A, eq.LowGain, 1); err == nil || !reflect.DeepEqual(data, want) {
 			t.Fatal("invalid link allowed edit")

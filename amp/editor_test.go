@@ -20,9 +20,9 @@ func fixture(t *testing.T) (*amp.Editor, []string) {
 
 func TestOffsetsAndRanges(t *testing.T) {
 	cases := []struct {
-		p     amp.Parameter
-		max   int
-		token string
+		p         amp.Parameter
+		max       int
+		hexString string
 	}{
 		{amp.ModelType, 11, "0B"}, {amp.Gain, 120, "78"}, {amp.Level, 100, "64"},
 		{amp.Bass, 100, "64"}, {amp.Middle, 100, "64"}, {amp.Treble, 100, "64"},
@@ -34,7 +34,7 @@ func TestOffsetsAndRanges(t *testing.T) {
 			want := slices.Clone(block)
 			want[index] = "00"
 			if v == c.max {
-				want[index] = c.token
+				want[index] = c.hexString
 			}
 			if err := e.Set(c.p, v); err != nil {
 				t.Fatal(err)

@@ -46,13 +46,13 @@ func TestLevelEncoding(t *testing.T) {
 func TestInvalidData(t *testing.T) {
 	e, block := fixture(t)
 	for _, c := range []struct {
-		offset int
-		token  string
+		offset    int
+		hexString string
 	}{{2, "1F"}, {3, "10"}, {2, "XY"}, {3, "4"}, {2, "0D"}} {
 		old := block[c.offset]
-		block[c.offset] = c.token
+		block[c.offset] = c.hexString
 		if _, err := e.Value(sendreturn.SendLevel); err == nil {
-			t.Errorf("accepted %s at %d", c.token, c.offset)
+			t.Errorf("accepted %s at %d", c.hexString, c.offset)
 		}
 		block[c.offset] = old
 	}
