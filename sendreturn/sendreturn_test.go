@@ -1,17 +1,17 @@
-package sr_test
+package sendreturn_test
 
 import (
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/Dava96/bir-200-core/sr"
+	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-func fixture(t *testing.T) (*sr.Editor, []string) {
+func fixture(t *testing.T) (*sendreturn.Editor, []string) {
 	t.Helper()
 	block := strings.Fields("00 00 06 04 06 04 00 00 fa")
-	editor, err := sr.OpenPatch(map[string][]string{"PATCH%SR": block})
+	editor, err := sendreturn.OpenPatch(map[string][]string{"PATCH%SR": block})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -20,9 +20,9 @@ func fixture(t *testing.T) (*sr.Editor, []string) {
 
 func TestLevelEncoding(t *testing.T) {
 	for _, field := range []struct {
-		p      sr.Parameter
+		p      sendreturn.Parameter
 		offset int
-	}{{sr.SendLevel, 2}, {sr.ReturnLevel, 4}} {
+	}{{sendreturn.SendLevel, 2}, {sendreturn.ReturnLevel, 4}} {
 		e, block := fixture(t)
 		for _, c := range []struct {
 			value     int
@@ -51,13 +51,13 @@ func TestInvalidData(t *testing.T) {
 	}{{2, "1F"}, {3, "10"}, {2, "XY"}, {3, "4"}, {2, "0D"}} {
 		old := block[c.offset]
 		block[c.offset] = c.token
-		if _, err := e.Value(sr.SendLevel); err == nil {
+		if _, err := e.Value(sendreturn.SendLevel); err == nil {
 			t.Errorf("accepted %s at %d", c.token, c.offset)
 		}
 		block[c.offset] = old
 	}
-	for _, p := range []sr.Parameter{sr.Switch, sr.LoopMode, sr.SendLevel, sr.ReturnLevel, sr.Adjust, sr.LoopPosition, 3, 5, 255} {
-		max := map[sr.Parameter]int{sr.Switch: 1, sr.LoopMode: 3, sr.SendLevel: 200, sr.ReturnLevel: 200, sr.Adjust: 100, sr.LoopPosition: 1}
+	for _, p := range []sendreturn.Parameter{sendreturn.Switch, sendreturn.LoopMode, sendreturn.SendLevel, sendreturn.ReturnLevel, sendreturn.Adjust, sendreturn.LoopPosition, 3, 5, 255} {
+		max := map[sendreturn.Parameter]int{sendreturn.Switch: 1, sendreturn.LoopMode: 3, sendreturn.SendLevel: 200, sendreturn.ReturnLevel: 200, sendreturn.Adjust: 100, sendreturn.LoopPosition: 1}
 		before := slices.Clone(block)
 		for _, v := range []int{-1, max[p] + 1} {
 			if err := e.Set(p, v); err == nil || !slices.Equal(block, before) {
@@ -66,7 +66,7 @@ func TestInvalidData(t *testing.T) {
 		}
 	}
 	for _, short := range [][]string{nil, block[:7]} {
-		if _, err := sr.OpenPatch(map[string][]string{sr.PatchKey: short}); err == nil {
+		if _, err := sendreturn.OpenPatch(map[string][]string{sendreturn.PatchKey: short}); err == nil {
 			t.Fatal("opened incomplete block")
 		}
 	}
@@ -75,7 +75,7 @@ func TestInvalidData(t *testing.T) {
 func TestSwitchAndAdjust(t *testing.T) {
 	e, block := fixture(t)
 	block[1] = "FE"
-	if _, err := e.Mode(); err == nil {
+	if _, err := e.SignalMode(); err == nil {
 		t.Fatal("accepted unknown mode")
 	}
 	for _, on := range []bool{true, false} {
@@ -86,10 +86,10 @@ func TestSwitchAndAdjust(t *testing.T) {
 			t.Fatal(got, err)
 		}
 	}
-	if err := e.Set(sr.Adjust, 100); err != nil {
+	if err := e.Set(sendreturn.Adjust, 100); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := e.Value(sr.Adjust); err != nil || got != 100 {
+	if got, err := e.Value(sendreturn.Adjust); err != nil || got != 100 {
 		t.Fatal(got, err)
 	}
 	if want := strings.Fields("00 FE 06 04 06 04 64 00 fa"); !slices.Equal(block, want) {

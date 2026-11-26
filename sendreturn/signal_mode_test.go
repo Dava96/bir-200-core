@@ -1,0 +1,22 @@
+package sendreturn_test
+
+import (
+	"testing"
+
+	"github.com/Dava96/bir-200-core/sendreturn"
+)
+
+func TestMode(t *testing.T) {
+	e, block := fixture(t)
+	for _, c := range []struct {
+		mode  sendreturn.SignalMode
+		token string
+	}{{sendreturn.NormalMono, "00"}, {sendreturn.NormalStereo, "01"}, {sendreturn.DirectMixMono, "02"}, {sendreturn.DirectMixStereo, "03"}} {
+		if err := e.SetSignalMode(c.mode); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := e.SignalMode(); err != nil || got != c.mode || block[1] != c.token {
+			t.Fatal(got, err, block)
+		}
+	}
+}

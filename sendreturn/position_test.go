@@ -1,16 +1,16 @@
-package sr_test
+package sendreturn_test
 
 import (
-	"github.com/Dava96/bir-200-core/sr"
+	"github.com/Dava96/bir-200-core/sendreturn"
 	"testing"
 )
 
 func TestPosition(t *testing.T) {
 	e, block := fixture(t)
 	for _, c := range []struct {
-		position sr.Position
+		position sendreturn.Position
 		token    string
-	}{{sr.PreCab, "00"}, {sr.PostEQ, "01"}} {
+	}{{sendreturn.PreCab, "00"}, {sendreturn.PostEQ, "01"}} {
 		if err := e.SetPosition(c.position); err != nil {
 			t.Fatal(err)
 		}

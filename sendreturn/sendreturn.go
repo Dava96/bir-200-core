@@ -1,5 +1,5 @@
-// Package sr reads and edits the send and return settings in an IR-200 patch.
-package sr
+// Package sendreturn reads and edits the send and return settings in an IR-200 patch.
+package sendreturn
 
 import (
 	"fmt"
@@ -56,7 +56,7 @@ func (e *Editor) maximum(p Parameter) (int, error) {
 }
 
 func (e *Editor) Value(p Parameter) (int, error) {
-	max, err := e.maximum(p)
+	maxVal, err := e.maximum(p)
 	if err != nil {
 		return 0, err
 	}
@@ -69,20 +69,20 @@ func (e *Editor) Value(p Parameter) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s[%d]: %w", PatchKey, p, err)
 	}
-	if int(raw) > max {
-		return 0, fmt.Errorf("%s[%d]: value %d exceeds %d", PatchKey, p, raw, max)
+	if int(raw) > maxVal {
+		return 0, fmt.Errorf("%s[%d]: value %d exceeds %d", PatchKey, p, raw, maxVal)
 	}
 	return int(raw), nil
 }
 
 // Set writes one parameter. Each level uses two bytes with the high nibble first.
 func (e *Editor) Set(p Parameter, value int) error {
-	max, err := e.maximum(p)
+	maxVal, err := e.maximum(p)
 	if err != nil {
 		return err
 	}
-	if value < 0 || value > max {
-		return fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchKey, p, value, max)
+	if value < 0 || value > maxVal {
+		return fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchKey, p, value, maxVal)
 	}
 	if p == SendLevel || p == ReturnLevel {
 		e.block[p], e.block[p+1] = hexbyte.FormatNibbles(byte(value))
