@@ -21,12 +21,12 @@ const (
 	coefficientIV          = "\xd0\x65\x49\x7b\x06\xbe\x5c\x52\xa8\x5f\x5b\xd6\xea\xd6\x59\x37"
 )
 
-func encryptCoefficients(words []byte) (string, error) {
+func wireCoefficients(words []byte) ([]byte, error) {
 	if len(words) != coefficientBinarySize {
-		return "", fmt.Errorf("IR coefficients: need %d bytes, got %d", coefficientBinarySize, len(words))
+		return nil, fmt.Errorf("IR coefficients: need %d bytes, got %d", coefficientBinarySize, len(words))
 	}
 
-	payload := make([]byte, coefficientWireSize+coefficientPadding)
+	payload := make([]byte, coefficientWireSize, coefficientWireSize+coefficientPadding)
 	for i := range coefficientWordCount {
 		word := binary.LittleEndian.Uint32(words[i*coefficientWordBytes:])
 		for j := coefficientWordNibbles - 1; j >= 0; j-- {
@@ -34,6 +34,15 @@ func encryptCoefficients(words []byte) (string, error) {
 			word >>= nibbleBits
 		}
 	}
+	return payload, nil
+}
+
+func encryptCoefficients(words []byte) (string, error) {
+	payload, err := wireCoefficients(words)
+	if err != nil {
+		return "", err
+	}
+	payload = payload[:coefficientWireSize+coefficientPadding]
 	for i := coefficientWireSize; i < len(payload); i++ {
 		payload[i] = coefficientPadding
 	}

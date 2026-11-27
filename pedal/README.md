@@ -48,3 +48,13 @@ Import the native driver from `gitlab.com/gomidi/midi/v2/drivers/rtmididrv`. For
 The IR-200 accepts writes block by block. An interrupted operation can leave some blocks updated. After a failed live edit, read the live state again before applying a relative change. A saved-memory write can be retried with the same patch; the session reads the destination again and writes the remaining differences. The pedal cannot lock its front panel during a transfer through this API, so keep the same memory selected during a live edit.
 
 Windows hardware checks covered temporary edits and a direct stored patch-name write in memory 001 that survived a power cycle. The macOS MIDI backend still needs testing on a physical Mac.
+
+## Import a WAV into a physical IR slot
+
+Use an open pedal session to install one selected channel directly into a physical user slot:
+
+```go
+err := session.ImportWAV(ctx, 128, "my-cab.wav", wavBytes, 0)
+```
+
+The destination is 1–128. Channel 0 selects mono or stereo left, and 1 selects stereo right. This replaces the destination IR, including the sound used by any patch referencing that slot. After transfer, the session reads the display name, filename and all coefficient bytes back from the device. On cancellation, disconnection or a verification error, the slot may be partially updated. Reconnect and repeat the complete import to recover it. Use the patch cabinet selection separately to audition the slot.
