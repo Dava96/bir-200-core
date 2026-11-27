@@ -6,6 +6,7 @@ import (
 	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
 	"github.com/Dava96/bir-200-core/expression"
+	"github.com/Dava96/bir-200-core/footswitch"
 	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
@@ -13,6 +14,9 @@ import (
 type EncodedBlocks map[string][]string
 
 type Patch struct {
+	name            [NameSize]byte
+	input           [1]byte
+	switches        [footswitch.SwitchCount]footswitch.Block
 	expressionPedal expression.Block
 	ambience        ambience.Block
 	cabinet         cabinet.Block
