@@ -1,4 +1,4 @@
-package ir
+package wav
 
 import (
 	"encoding/binary"
@@ -27,7 +27,7 @@ const (
 	impulseWindowsPerSecond = 2
 )
 
-type waveFile struct {
+type File struct {
 	rate          int
 	channels      int
 	sampleBytes   int
@@ -35,46 +35,66 @@ type waveFile struct {
 	data          []byte
 }
 
-func parseWAV(data []byte) (waveFile, error) {
-	var w waveFile
+func Parse(data []byte) (File, error) {
+	chunks, err := riffChunks(data)
+	if err != nil {
+		return File{}, err
+	}
+	format, samples, err := findFormatAndSamples(chunks)
+	if err != nil {
+		return File{}, err
+	}
+	return parseSampleFormat(format, samples)
+}
+
+func riffChunks(data []byte) ([]byte, error) {
 	if len(data) < riffHeaderSize || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
-		return w, fmt.Errorf("expected a RIFF WAVE file")
+		return nil, fmt.Errorf("expected a RIFF WAVE file")
 	}
 	length := int64(binary.LittleEndian.Uint32(data[4:8])) + chunkHeaderSize
 	if length < riffHeaderSize || length > int64(len(data)) {
-		return w, fmt.Errorf("invalid RIFF length %d", length)
+		return nil, fmt.Errorf("invalid RIFF length %d", length)
 	}
-	var format []byte
-	for rest := data[riffHeaderSize:length]; len(rest) > 0; {
+	return data[riffHeaderSize:length], nil
+}
+
+func findFormatAndSamples(rest []byte) ([]byte, []byte, error) {
+	var format, samples []byte
+	for len(rest) > 0 {
 		if len(rest) < chunkHeaderSize {
-			return w, fmt.Errorf("incomplete WAV chunk header")
+			return nil, nil, fmt.Errorf("incomplete WAV chunk header")
 		}
 		key := string(rest[:4])
 		size := int64(binary.LittleEndian.Uint32(rest[4:8]))
 		rest = rest[chunkHeaderSize:]
 		if size > int64(len(rest)) {
-			return w, fmt.Errorf("truncated WAV %q chunk", key)
+			return nil, nil, fmt.Errorf("truncated WAV %q chunk", key)
 		}
 		switch key {
 		case "fmt ":
 			if format != nil {
-				return w, fmt.Errorf("duplicate WAV format")
+				return nil, nil, fmt.Errorf("duplicate WAV format")
 			}
 			format = rest[:size]
 		case "data":
-			if w.data != nil {
-				return w, fmt.Errorf("duplicate WAV data")
+			if samples != nil {
+				return nil, nil, fmt.Errorf("duplicate WAV data")
 			}
-			w.data = rest[:size]
+			samples = rest[:size]
 		}
 		rest = rest[size:]
 		if size%2 != 0 && len(rest) > 0 {
 			rest = rest[1:]
 		}
 	}
-	if len(format) < pcmFormatSize || len(w.data) == 0 {
-		return w, fmt.Errorf("missing WAV format or samples")
+	if len(format) < pcmFormatSize || len(samples) == 0 {
+		return nil, nil, fmt.Errorf("missing WAV format or samples")
 	}
+	return format, samples, nil
+}
+
+func parseSampleFormat(format, samples []byte) (File, error) {
+	w := File{data: samples}
 	tag := binary.LittleEndian.Uint16(format)
 	w.channels = int(binary.LittleEndian.Uint16(format[2:]))
 	rate := binary.LittleEndian.Uint32(format[4:])
@@ -102,7 +122,7 @@ func parseWAV(data []byte) (waveFile, error) {
 	return w, nil
 }
 
-func (w waveFile) sample(offset int) (float64, error) {
+func (w File) sample(offset int) (float64, error) {
 	data := w.data[offset:]
 	switch w.sampleBytes {
 	case pcm8Bits / bitsPerByte:
@@ -126,7 +146,7 @@ func (w waveFile) sample(offset int) (float64, error) {
 	}
 }
 
-func (w waveFile) convert(channel int) ([]byte, error) {
+func (w File) Convert(channel int) ([]byte, error) {
 	if channel < 0 || channel >= w.channels {
 		return nil, fmt.Errorf("channel %d unavailable in %d-channel WAV", channel, w.channels)
 	}
@@ -157,10 +177,12 @@ func (w waveFile) convert(channel int) ([]byte, error) {
 	return convertSamples(samples, w.rate, start)
 }
 
-func ConvertWAV(data []byte, channel int) ([]byte, error) {
-	w, err := parseWAV(data)
+func Convert(data []byte, channel int) ([]byte, error) {
+	w, err := Parse(data)
 	if err != nil {
 		return nil, err
 	}
-	return w.convert(channel)
+	return w.Convert(channel)
 }
+
+func (w File) Stereo() bool { return w.channels == stereoChannels }

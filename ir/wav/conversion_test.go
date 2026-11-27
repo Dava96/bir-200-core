@@ -1,4 +1,4 @@
-package ir
+package wav
 
 import (
 	"encoding/binary"
@@ -8,11 +8,11 @@ import (
 
 func TestTailModelAndPackedTapPositions(t *testing.T) {
 	samples := []float64{1, 0, -0.5, 0, 0.25, 0, -0.125, 0, 0.0625, 0, -0.03125, 0, 0.015625, 0, -0.0078125}
-	last := selectIRTaps(samples)
+	last := selectImpulseResponseTaps(samples)
 	if last != 14 {
 		t.Fatalf("last active frame = %d", last)
 	}
-	model := modelIRTail(samples, last)
+	model := modelImpulseResponseTail(samples, last)
 	if model.end[0] != 14 || model.start[0] != 2 {
 		t.Fatalf("first tail section has endpoint %d and source %d", model.end[0], model.start[0])
 	}
@@ -45,7 +45,7 @@ func TestOversubscribedTapSelection(t *testing.T) {
 			samples[i] = float64(i+1) / 4080
 		}
 	}
-	selectIRTaps(samples)
+	selectImpulseResponseTaps(samples)
 	count := 0
 	for _, v := range samples {
 		if v != 0 {
@@ -71,15 +71,15 @@ func TestUnitImpulseRetainsDirectTap(t *testing.T) {
 	}
 }
 func TestInvalidTapModel(t *testing.T) {
-	var empty irTail
+	var empty tail
 	if _, err := empty.encode([]float64{1}, 0); err == nil {
 		t.Fatal("encoded an empty filter")
 	}
-	tooMany := make([]float64, irTapCount+1)
+	tooMany := make([]float64, tapCount+1)
 	for i := range tooMany {
 		tooMany[i] = 1
 	}
-	oversized := irTail{}
+	oversized := tail{}
 	oversized.end[0] = len(tooMany)
 	if _, err := oversized.encode(tooMany, 0); err == nil {
 		t.Fatal("encoded an oversized filter")

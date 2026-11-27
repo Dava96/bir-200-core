@@ -1,4 +1,4 @@
-package ir
+package wav
 
 import (
 	"math"
@@ -16,7 +16,7 @@ func TestResampleMatchesLoader(t *testing.T) {
 		{48000, []float64{0.3749999999999999, 0.07068959810055621, -0.2499999999999998, -0.1803833753060086, 0.1249999999999997, 0.2065569348006505, 4.188484983325747e-16, -0.11721887872165, 0.04999999999999964, 0.2410060566820132, 0.1875000000000007, 0.002296608125424184, -0.0625000000000005, -0.005010845605348573, 4.189326399908145e-16, -0.08238110008060019, -0.1250000000000006, -0.07027600080014043}},
 		{96000, samples},
 	} {
-		got, err := resampleIR(samples, tc.rate)
+		got, err := resampleImpulseResponse(samples, tc.rate)
 		if err != nil || len(got) != len(tc.want) {
 			t.Fatalf("%d Hz: got %d frames, want %d, err %v", tc.rate, len(got), len(tc.want), err)
 		}
@@ -32,7 +32,7 @@ func TestResampleCapsSourceWindow(t *testing.T) {
 	for _, rate := range []int{44100, 48000, 96000} {
 		source := make([]float64, rate/impulseWindowsPerSecond+1)
 		source[len(source)-1] = 1
-		got, err := resampleIR(source, rate)
+		got, err := resampleImpulseResponse(source, rate)
 		if err != nil || len(got) != 48000 || slices.Max(got) != 0 || slices.Min(got) != 0 {
 			t.Fatalf("%d Hz: unexpected output for out-of-window impulse (%d samples, err %v)", rate, len(got), err)
 		}

@@ -84,7 +84,7 @@ func TestCompactPatch(t *testing.T) {
 	}
 	want[noisesuppressor.Key][0] = "00"
 	p.Cabinet().SetLinked(false)
-	if err := p.Cabinet().SetSelection(cabinet.B, cabinet.LastUserIR); err != nil {
+	if err := p.Cabinet().SetSelection(cabinet.B, cabinet.LastUserImpulseResponse); err != nil {
 		t.Fatal(err)
 	}
 	want[cabinet.KeyB] = []string{"00", "01", "05", "00", "64", "00"}

@@ -1,4 +1,4 @@
-package ir
+package wav
 
 import (
 	"bytes"
@@ -47,7 +47,7 @@ func TestWAVNumericFormats(t *testing.T) {
 		{wavPCM, 24, 48000, []byte{255, 255, 127}, 1 - 1.0/(1<<23)},
 		{wavFloat, 32, 96000, binary.LittleEndian.AppendUint32(nil, math.Float32bits(.75)), .75},
 	} {
-		w, err := parseWAV(waveFixture(tc.tag, tc.bits, 1, tc.rate, tc.sample))
+		w, err := Parse(waveFixture(tc.tag, tc.bits, 1, tc.rate, tc.sample))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,12 +67,12 @@ func TestInvalidWAV(t *testing.T) {
 		waveFixture(wavPCM, 16, 1, 48000, []byte{0}), valid,
 		waveFixture(wavFloat, 32, 1, 96000, binary.LittleEndian.AppendUint32(nil, math.Float32bits(float32(math.Inf(1))))),
 	} {
-		if _, err := ConvertWAV(data, 0); err == nil {
+		if _, err := Convert(data, 0); err == nil {
 			t.Fatal("accepted malformed, silent or unsupported WAV")
 		}
 	}
 	for _, channel := range []int{-1, 1} {
-		if _, err := ConvertWAV(valid, channel); err == nil {
+		if _, err := Convert(valid, channel); err == nil {
 			t.Fatal("accepted invalid channel", channel)
 		}
 	}
@@ -93,11 +93,11 @@ func TestStereoRightUsesLeftOnset(t *testing.T) {
 			binary.LittleEndian.PutUint16(rightPCM[i*2:], uint16(v))
 		}
 	}
-	right, err := ConvertWAV(waveFixture(wavPCM, 16, 2, 48000, framesPCM), 1)
+	right, err := Convert(waveFixture(wavPCM, 16, 2, 48000, framesPCM), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	mono, err := ConvertWAV(waveFixture(wavPCM, 16, 1, 48000, rightPCM), 0)
+	mono, err := Convert(waveFixture(wavPCM, 16, 1, 48000, rightPCM), 0)
 	if err != nil || !bytes.Equal(right, mono) {
 		t.Fatal("right channel used a different onset", err)
 	}

@@ -13,22 +13,22 @@ import (
 )
 
 type File struct {
-	System           system.Settings
-	MIDI             midi.ProgramMap
-	CabinetFavorites cabinet.Favorites
-	IRIndex          ir.IndexTable
-	IRData           []ir.Slot
-	UserPatch        []bank.EncodedBlocks
-	Device           string
-	FormatRevision   string
-	extra            map[string]json.RawMessage
-	omitted          map[string]bool
+	System               system.Settings
+	MIDI                 midi.ProgramMap
+	CabinetFavorites     cabinet.Favorites
+	ImpulseResponseIndex ImpulseResponse.IndexTable
+	ImpulseResponseData  []ImpulseResponse.Slot
+	UserPatch            []bank.EncodedBlocks
+	Device               string
+	FormatRevision       string
+	extra                map[string]json.RawMessage
+	omitted              map[string]bool
 }
 
 func (f *File) sections() map[string]any {
 	return map[string]any{
 		"system": &f.System, "midi": &f.MIDI, "cabInfo": &f.CabinetFavorites,
-		"irInfo": &f.IRIndex, "irData": &f.IRData, "userPatch": &f.UserPatch,
+		"irInfo": &f.ImpulseResponseIndex, "irData": &f.ImpulseResponseData, "userPatch": &f.UserPatch,
 		"device": &f.Device, "formatRev": &f.FormatRevision,
 	}
 }

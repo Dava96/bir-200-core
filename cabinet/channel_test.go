@@ -47,13 +47,13 @@ func TestSelectionEncoding(t *testing.T) {
 		}
 	}
 	for slot := 1; slot <= 128; slot++ {
-		got, err := cabinet.UserIR(slot)
+		got, err := cabinet.UserImpulseResponse(slot)
 		if err != nil || int(got) != 208+slot {
 			t.Fatal(slot, got, err)
 		}
 	}
 	for _, slot := range []int{0, 129} {
-		if _, err := cabinet.UserIR(slot); err == nil {
+		if _, err := cabinet.UserImpulseResponse(slot); err == nil {
 			t.Fatal(slot)
 		}
 	}
@@ -115,7 +115,7 @@ func TestChannelEditsPreserveUnknownData(t *testing.T) {
 func TestReservedCabinetPositionsWhileLinked(t *testing.T) {
 	var block cabinet.Block
 	block.SetLinked(true)
-	for position := cabinet.LastFactory + 1; position < cabinet.FirstUserIR; position++ {
+	for position := cabinet.LastFactory + 1; position < cabinet.FirstUserImpulseResponse; position++ {
 		if err := block.SetSelection(cabinet.B, position); err != nil {
 			t.Fatal(err)
 		}

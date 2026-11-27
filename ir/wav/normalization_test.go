@@ -1,11 +1,12 @@
-package ir
+package wav
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
-func TestIRNormalization(t *testing.T) {
+func TestImpulseResponseNormalization(t *testing.T) {
 	const size = 16384
 	const firstBin = 34
 	const endBin = 51
@@ -20,7 +21,7 @@ func TestIRNormalization(t *testing.T) {
 		magnitude += math.Hypot(0.25-0.5*math.Cos(phase), 0.5*math.Sin(phase))
 	}
 	scale := (endBin - firstBin) / magnitude
-	if err := normalizeIR(samples); err != nil {
+	if err := normalizeImpulseResponse(samples); err != nil {
 		t.Fatal(err)
 	}
 	for i, got := range samples {
@@ -37,10 +38,22 @@ func TestIRNormalization(t *testing.T) {
 	}
 }
 
-func TestIRNormalizationUndefined(t *testing.T) {
+func TestImpulseResponseNormalizationUndefined(t *testing.T) {
 	for _, samples := range [][]float64{nil, {1}, make([]float64, 64), {math.NaN(), 1, 1, 1, 1, 1, 1, 1}} {
-		if err := normalizeIR(samples); err == nil {
+		if err := normalizeImpulseResponse(samples); err == nil {
 			t.Errorf("expected an error for %d samples", len(samples))
 		}
+	}
+}
+
+func TestPackRealSamplesClearsReusedPadding(t *testing.T) {
+	packed := []complex128{1 + 2i, 3 + 4i, 5 + 6i, 7 + 8i}
+	packRealSamples(packed, []float64{9, 8, 7})
+	if !slices.Equal(packed, []complex128{9 + 8i, 7, 0, 0}) {
+		t.Fatalf("repacked odd input = %v", packed)
+	}
+	packRealSamples(packed, []float64{1, 2})
+	if !slices.Equal(packed, []complex128{1 + 2i, 0, 0, 0}) {
+		t.Fatalf("repacked even input = %v", packed)
 	}
 }

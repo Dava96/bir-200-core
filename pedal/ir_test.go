@@ -12,11 +12,12 @@ import (
 
 type irTestPort struct {
 	fakePort
-	in      *fakeIn
-	memory  []byte
-	base    int
-	writes  int
-	corrupt bool
+	in                 *fakeIn
+	memory             []byte
+	base               int
+	writes             int
+	corrupt            bool
+	trimFilenameWrites bool
 }
 
 func (p *irTestPort) Send(msg []byte) error {
@@ -35,6 +36,9 @@ func (p *irTestPort) Send(msg []byte) error {
 		if len(chunk) > 240 || pos+len(chunk) > len(p.memory) {
 			return errors.New("invalid write extent")
 		}
+		if p.trimFilenameWrites {
+			chunk = p.filenameWrite(pos, chunk)
+		}
 		copy(p.memory[pos:], chunk)
 		p.writes++
 		return nil
@@ -47,6 +51,25 @@ func (p *irTestPort) Send(msg []byte) error {
 	p.in.callback(frame(setData, address(msg[addressOffset:payloadOffset]), data), 0)
 	return nil
 }
+
+func (p *irTestPort) filenameWrite(pos int, chunk []byte) []byte {
+	offset := pos % irSlotStride
+	if offset < irFileOffset || offset >= irCoefficientOffset {
+		return chunk
+	}
+	start := pos - offset + irFileOffset
+	digits := p.memory[start : start+filenameLengthWidth]
+	if offset == irFileOffset {
+		digits = chunk[:filenameLengthWidth]
+	}
+	length := 0
+	for _, digit := range digits {
+		length = length*filenameLengthRadix + int(digit)
+	}
+	end := irFileOffset + filenameLengthWidth + length*2
+	return chunk[:min(len(chunk), max(0, end-offset))]
+}
+
 func TestIRUpload(t *testing.T) {
 	in := new(fakeIn)
 	out := &irTestPort{in: in, base: 0x69*128*128*128 + 0x7e*128*128, memory: make([]byte, 32+260+26832)}
@@ -94,7 +117,7 @@ func TestIRUpload(t *testing.T) {
 	if string(bytes.TrimRight(out.memory[:32], " ")) != "test" || !bytes.Equal(out.memory[32:38], []byte{0, 0, 0, 8, 7, 4}) {
 		t.Fatal("incorrect metadata")
 	}
-	words, err := ir.ConvertWAV(wav, 0)
+	words, err := ImpulseResponse.ConvertWAV(wav, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +155,7 @@ func (p *swapTestPort) Send(msg []byte) error {
 
 func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
 	in := new(fakeIn)
-	device := &swapTestPort{irTestPort: &irTestPort{in: in, base: irBase, memory: make([]byte, irSlotStride*2)}}
+	device := &swapTestPort{irTestPort: &irTestPort{in: in, base: irBase, memory: make([]byte, irSlotStride*2), trimFilenameWrites: true}}
 	s, err := Open(in, device)
 	if err != nil {
 		t.Fatal(err)
@@ -142,14 +165,11 @@ func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	for i := range 2 {
-		rec := device.memory[i*irSlotStride:]
-		rec[0] = byte('A' + i)
-		rec[irFileOffset+3] = 1
-		rec[irFileOffset+4] = 7
-		rec[irFileOffset+5] = byte(i)
-		rec[irCoefficientOffset+ir.WireCoefficientSize-1] = byte(i + 1)
-	}
+	device.memory[0] = 'A'
+	device.memory[irFileOffset+3] = 1
+	device.memory[irFileOffset+4] = 7
+	device.memory[irCoefficientOffset-1] = 3
+	device.memory[irCoefficientOffset+ImpulseResponse.WireCoefficientSize-1] = 1
 	orig := bytes.Clone(device.memory)
 	ctx := context.Background()
 	for _, pair := range [][2]int{{0, 2}, {1, 129}} {
