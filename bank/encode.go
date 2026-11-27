@@ -1,0 +1,43 @@
+package bank
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/Dava96/bir-200-core/amp"
+	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/sendreturn"
+)
+
+func reserve(record EncodedBlocks, key string, size int) {
+	if _, ok := record[key]; !ok {
+		record[key] = make([]string, size)
+	}
+}
+
+// Encode returns an independent record for the userPatch array in an .alb file.
+func (p *Patch) Encode() (EncodedBlocks, error) {
+	if p.preservedBlocks == nil {
+		return nil, fmt.Errorf("patch has no source record")
+	}
+	out := make(EncodedBlocks, len(p.preservedBlocks)+5)
+	for k, v := range p.preservedBlocks {
+		out[k] = slices.Clone(v)
+	}
+	reserve(out, amp.Key, amp.BlockSize)
+	if err := p.amplifier.EncodeInto(out[amp.Key]); err != nil {
+		return nil, err
+	}
+	reserve(out, eq.PatchKey, 1)
+	for _, key := range []string{eq.PatchKey + "_A", eq.PatchKey + "_B"} {
+		reserve(out, key, eq.ChannelSize)
+	}
+	if err := p.equalizer.EncodeInto(out); err != nil {
+		return nil, err
+	}
+	reserve(out, sendreturn.Key, sendreturn.BlockSize)
+	if err := p.effectsLoop.EncodeInto(out[sendreturn.Key]); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

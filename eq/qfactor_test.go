@@ -7,13 +7,13 @@ import (
 )
 
 func TestQFactorValues(t *testing.T) {
-	_, editor := openFixture(t, eq.PatchKey)
+	_, block := decodeFixture(t, eq.PatchKey)
 	for _, band := range []eq.MidBand{eq.LowMid, eq.HighMid} {
 		for _, q := range eq.QFactors() {
-			if err := editor.SetQFactor(eq.B, band, q); err != nil {
+			if err := block.SetQFactor(eq.B, band, q); err != nil {
 				t.Fatal(err)
 			}
-			if got, err := editor.QFactor(eq.B, band); err != nil || got != q {
+			if got, err := block.QFactor(eq.B, band); err != nil || got != q {
 				t.Fatalf("Q: got %v, %v; want %v", got, err, q)
 			}
 		}

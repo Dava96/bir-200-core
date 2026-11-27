@@ -7,19 +7,26 @@ import (
 )
 
 func TestModel(t *testing.T) {
-	e, block := fixture(t)
-	if err := e.SetModel(amp.DiamondAmp); err != nil {
+	block, hexStrings := fixture(t)
+	if err := block.SetModel(amp.DiamondAmp); err != nil {
 		t.Fatal(err)
 	}
-	if model, err := e.Model(); err != nil || model != amp.DiamondAmp || block[0] != "04" {
-		t.Fatal(model, err, block)
+	if err := block.EncodeInto(hexStrings); err != nil {
+		t.Fatal(err)
+	}
+	if model, err := block.Model(); err != nil || model != amp.DiamondAmp || hexStrings[0] != "04" {
+		t.Fatal(model, err, hexStrings)
 	}
 }
 
 func TestUnknownModel(t *testing.T) {
-	e, block := fixture(t)
-	block[amp.ModelType] = "FE"
-	if _, err := e.Model(); err == nil {
+	_, hexStrings := fixture(t)
+	hexStrings[amp.ModelType] = "FE"
+	block, err := amp.Decode(hexStrings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := block.Model(); err == nil {
 		t.Fatal("accepted unknown model")
 	}
 }

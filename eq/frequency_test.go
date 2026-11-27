@@ -7,18 +7,18 @@ import (
 )
 
 func TestFrequencyValues(t *testing.T) {
-	_, editor := openFixture(t, eq.PatchKey)
+	_, block := decodeFixture(t, eq.PatchKey)
 	for _, band := range []eq.MidBand{eq.LowMid, eq.HighMid} {
 		for _, hz := range eq.Frequencies() {
-			if err := editor.SetFrequency(eq.B, band, hz); err != nil {
+			if err := block.SetFrequency(eq.B, band, hz); err != nil {
 				t.Fatal(err)
 			}
-			if got, err := editor.Frequency(eq.B, band); err != nil || got != hz {
+			if got, err := block.Frequency(eq.B, band); err != nil || got != hz {
 				t.Fatalf("frequency: got %v, %v; want %v", got, err, hz)
 			}
 		}
 	}
-	if err := editor.SetFrequency(eq.A, eq.MidBand(2), eq.Freq500Hz); err == nil {
+	if err := block.SetFrequency(eq.A, eq.MidBand(2), eq.Freq500Hz); err == nil {
 		t.Fatal("accepted unknown mid band")
 	}
 }

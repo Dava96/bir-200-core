@@ -18,9 +18,9 @@ const (
 	ConcertBass
 )
 
-func (e *Editor) Model() (Model, error) {
-	value, err := e.Value(ModelType)
+func (b *Block) Model() (Model, error) {
+	value, err := b.Value(ModelType)
 	return Model(value), err
 }
 
-func (e *Editor) SetModel(model Model) error { return e.Set(ModelType, int(model)) }
+func (b *Block) SetModel(model Model) error { return b.Set(ModelType, int(model)) }

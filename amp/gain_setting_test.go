@@ -7,11 +7,14 @@ import (
 )
 
 func TestGainSetting(t *testing.T) {
-	e, block := fixture(t)
-	if err := e.SetGainSetting(amp.GainHigh); err != nil {
+	block, hexStrings := fixture(t)
+	if err := block.SetGainSetting(amp.GainHigh); err != nil {
 		t.Fatal(err)
 	}
-	if setting, err := e.GainSetting(); err != nil || setting != amp.GainHigh || block[6] != "02" {
-		t.Fatal(setting, err, block)
+	if err := block.EncodeInto(hexStrings); err != nil {
+		t.Fatal(err)
+	}
+	if setting, err := block.GainSetting(); err != nil || setting != amp.GainHigh || hexStrings[6] != "02" {
+		t.Fatal(setting, err, hexStrings)
 	}
 }

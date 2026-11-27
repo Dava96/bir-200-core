@@ -9,9 +9,9 @@ const (
 	GainHigh
 )
 
-func (e *Editor) GainSetting() (GainSetting, error) {
-	value, err := e.Value(GainSwitch)
+func (b *Block) GainSetting() (GainSetting, error) {
+	value, err := b.Value(GainSwitch)
 	return GainSetting(value), err
 }
 
-func (e *Editor) SetGainSetting(setting GainSetting) error { return e.Set(GainSwitch, int(setting)) }
+func (b *Block) SetGainSetting(setting GainSetting) error { return b.Set(GainSwitch, int(setting)) }
