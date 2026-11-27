@@ -18,7 +18,7 @@ import (
 func sample() bank.EncodedBlocks {
 	channel := strings.Fields("00 00 14 14 14 0E 01 14 17 01 14 14 14 14 14 14 14 14 14 14 14 14")
 	return bank.EncodedBlocks{
-		amp.Key:     strings.Fields("01 37 31 3D 38 47 01 00 32"),
+		amp.Key:      strings.Fields("01 37 31 3D 38 47 01 00 32"),
 		eq.PresetKey: {"01"}, eq.PresetKey + "_A": channel, eq.PresetKey + "_B": slices.Clone(channel),
 		sendreturn.Key:   strings.Fields("00 00 06 04 06 04 00 00"),
 		"PATCH%UNMAPPED": {"X", "01"},

@@ -9,7 +9,7 @@ import (
 // PresetKey and SystemKey identify the preset EQ block and the system EQ block.
 // The key for each channel ends in _A or _B.
 const (
-	PresetKey  alb.BlockKey = "PATCH%EQ"
+	PresetKey alb.BlockKey = "PATCH%EQ"
 	SystemKey alb.BlockKey = "SYSTEM%EQ"
 )
 
