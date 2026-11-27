@@ -59,12 +59,15 @@ func (s Slot) Name() (string, error) {
 	return strings.TrimRight(string(data[:]), " "), nil
 }
 func (s Slot) SetName(name string) error {
-	if len(name) > NameSize {
-		return fmt.Errorf("IR name exceeds %d bytes", NameSize)
-	}
 	block, err := s.block(NameKey, NameSize)
 	if err != nil {
 		return err
+	}
+	return s.writeName(block, name)
+}
+func (s Slot) writeName(block []string, name string) error {
+	if len(name) > NameSize {
+		return fmt.Errorf("IR name exceeds %d bytes", NameSize)
 	}
 	data := []byte(name + strings.Repeat(" ", NameSize-len(name)))
 	for _, c := range data {
@@ -105,12 +108,15 @@ func (s Slot) Filename() (string, error) {
 	return string(data), nil
 }
 func (s Slot) SetFilename(name string) error {
-	if len(name) > MaxFilenameBytes || !utf8.ValidString(name) {
-		return fmt.Errorf("invalid IR filename of %d bytes", len(name))
-	}
 	b, err := s.block(FilenameKey, filenameSize)
 	if err != nil {
 		return err
+	}
+	return s.writeFilename(b, name)
+}
+func (s Slot) writeFilename(b []string, name string) error {
+	if len(name) > MaxFilenameBytes || !utf8.ValidString(name) {
+		return fmt.Errorf("invalid IR filename of %d bytes", len(name))
 	}
 	var raw [filenameSize]byte
 	raw[lengthDigits-2], raw[lengthDigits-1] = hexbyte.SplitNibbles(byte(len(name)))
