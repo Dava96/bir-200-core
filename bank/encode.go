@@ -11,7 +11,7 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-const knownPatchBlockCount = 7
+const knownPatchBlockCount = 9
 
 func reserve(record EncodedBlocks, key string, size int) {
 	if _, ok := record[key]; !ok {
@@ -37,6 +37,11 @@ func (p *Patch) Encode() (EncodedBlocks, error) {
 	}
 	reserve(out, cabinet.Key, cabinet.BlockSize)
 	if err := p.cabinet.EncodeInto(out[cabinet.Key]); err != nil {
+		return nil, err
+	}
+	reserve(out, cabinet.KeyA, cabinet.ChannelSize)
+	reserve(out, cabinet.KeyB, cabinet.ChannelSize)
+	if err := p.cabinet.EncodeChannelsInto(out); err != nil {
 		return nil, err
 	}
 	reserve(out, eq.PatchKey, 1)

@@ -1,0 +1,52 @@
+package cabinet
+
+import "fmt"
+
+type Selection uint16
+
+const (
+	Thru           Selection = 0
+	FirstFactory   Selection = 1
+	FirstCelestion Selection = FirstFactory + Selection(len(bossCabinets)*len(micVariants))
+	LastFactory    Selection = FirstCelestion + Selection(len(celestionIRs)) - 1
+	FirstUserIR    Selection = 209
+	UserIRCount              = 128
+	LastUserIR     Selection = FirstUserIR + UserIRCount - 1
+)
+
+var bossCabinets = [...]string{
+	"112 NATURAL", "212 TWIN", "212 DIAMOND", "212 JC-120",
+	"410 TWEED", "412 BGR UB", "412 CLASS ST", "412 BRIT STK",
+	"B118 BAS REF", "B215 WIDE", "B410 TWEETER", "B810 A 81",
+}
+var micVariants = [...]string{"DYN57-S", "DYN57-L", "DYN421-S", "DYN421-L", "CND451-S", "CND451-L", "RBN121-S", "RBN121-L", "D57+R121-S", "D57+R121-L", "CND87-S", "CND87-L"}
+var celestionIRs = [...]string{
+	"112 CEL-CREM R121 DARK", "112 CEL-RUBY MULTI", "212 CEL-BLUE D421 BALANC", "212 CEL-G12 R121 BALANC", "412 CEL-V30 D57 FAT", "412 CEL-G12T R121 BALANC", "412 CEL-CRB D57 BRIGHT", "412 CEL-GRB R121 BRIGHT", "412 CEL-G12 D421+R121", "412 CEL-V30 MULTI+ROOM L", "412 CEL-V30 MULTI+ROOM R",
+}
+
+func UserIR(slot int) (Selection, error) {
+	if slot < 1 || slot > UserIRCount {
+		return 0, fmt.Errorf("user IR slot %d outside 1..%d", slot, UserIRCount)
+	}
+	return FirstUserIR + Selection(slot-1), nil
+}
+
+func (s Selection) supported() bool {
+	return s <= LastFactory || (s >= FirstUserIR && s <= LastUserIR)
+}
+
+func (s Selection) String() string {
+	switch {
+	case s == Thru:
+		return "THRU"
+	case s < FirstCelestion:
+		index := int(s - FirstFactory)
+		return bossCabinets[index/len(micVariants)] + " " + micVariants[index%len(micVariants)]
+	case s <= LastFactory:
+		return celestionIRs[s-FirstCelestion]
+	case s >= FirstUserIR && s <= LastUserIR:
+		return fmt.Sprintf("USER IR %d", s-FirstUserIR+1)
+	default:
+		return fmt.Sprintf("Unknown cabinet %d", uint16(s))
+	}
+}
