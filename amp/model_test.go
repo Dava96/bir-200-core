@@ -11,7 +11,7 @@ func TestModel(t *testing.T) {
 	if err := block.SetModel(amp.DiamondAmp); err != nil {
 		t.Fatal(err)
 	}
-	if err := block.Encode(hexStrings); err != nil {
+	if err := block.EncodeInto(hexStrings); err != nil {
 		t.Fatal(err)
 	}
 	if model, err := block.Model(); err != nil || model != amp.DiamondAmp || hexStrings[0] != "04" {

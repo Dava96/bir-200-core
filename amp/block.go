@@ -20,8 +20,8 @@ func Decode(hexStrings []string) (Block, error) {
 	return b, nil
 }
 
-// Encode updates the known bytes in a destination block. It preserves extension hexadecimal strings.
-func (b *Block) Encode(hexStrings []string) error {
+// EncodeInto updates the known bytes in a destination block. It preserves extension hexadecimal strings.
+func (b *Block) EncodeInto(hexStrings []string) error {
 	if len(hexStrings) < len(b.data) {
 		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", Key, len(b.data), len(hexStrings))
 	}

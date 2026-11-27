@@ -15,7 +15,7 @@ func TestMode(t *testing.T) {
 		if err := block.SetSignalMode(c.mode); err != nil {
 			t.Fatal(err)
 		}
-		if err := block.Encode(hexStrings); err != nil {
+		if err := block.EncodeInto(hexStrings); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := block.SignalMode(); err != nil || got != c.mode || hexStrings[1] != c.hexString {

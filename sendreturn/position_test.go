@@ -14,7 +14,7 @@ func TestPosition(t *testing.T) {
 		if err := block.SetPosition(c.position); err != nil {
 			t.Fatal(err)
 		}
-		if err := block.Encode(hexStrings); err != nil {
+		if err := block.EncodeInto(hexStrings); err != nil {
 			t.Fatal(err)
 		}
 		if got, err := block.Position(); err != nil || got != c.position || hexStrings[7] != c.hexString {

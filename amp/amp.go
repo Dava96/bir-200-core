@@ -1,14 +1,10 @@
-// Package amp reads and edits the nine amplifier parameters in an IR-200 preset.
+// Package amp reads and edits the nine amplifier parameters in an IR-200 patch.
 package amp
 
-import (
-	"fmt"
-
-	"github.com/Dava96/bir-200-core/alb"
-)
+import "fmt"
 
 // Key identifies the amplifier block in a userPatch record.
-const Key alb.BlockKey = "PATCH%AMP"
+const Key = "PATCH%AMP"
 
 // Parameter is the byte offset of a setting in the amplifier block.
 type Parameter uint8

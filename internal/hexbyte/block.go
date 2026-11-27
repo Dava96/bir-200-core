@@ -1,13 +1,9 @@
 package hexbyte
 
-import (
-	"fmt"
-
-	"github.com/Dava96/bir-200-core/alb"
-)
+import "fmt"
 
 // Read decodes hexadecimal strings into dst. It accepts every value from 00 to FF.
-func Read(key alb.BlockKey, hexStrings []string, dst []byte) error {
+func Read(key string, hexStrings []string, dst []byte) error {
 	if len(hexStrings) < len(dst) {
 		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", key, len(dst), len(hexStrings))
 	}

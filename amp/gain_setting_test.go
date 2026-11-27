@@ -11,7 +11,7 @@ func TestGainSetting(t *testing.T) {
 	if err := block.SetGainSetting(amp.GainHigh); err != nil {
 		t.Fatal(err)
 	}
-	if err := block.Encode(hexStrings); err != nil {
+	if err := block.EncodeInto(hexStrings); err != nil {
 		t.Fatal(err)
 	}
 	if setting, err := block.GainSetting(); err != nil || setting != amp.GainHigh || hexStrings[6] != "02" {

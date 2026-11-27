@@ -39,7 +39,7 @@ func TestOffsetsAndRanges(t *testing.T) {
 			if err := block.Set(c.p, v); err != nil {
 				t.Fatal(err)
 			}
-			if err := block.Encode(hexStrings); err != nil {
+			if err := block.EncodeInto(hexStrings); err != nil {
 				t.Fatal(err)
 			}
 			if got, err := block.Value(c.p); got != v || err != nil || !slices.Equal(hexStrings, want) {
@@ -72,7 +72,7 @@ func TestUnknownAndMalformedFields(t *testing.T) {
 	if err := block.SetSoloEnabled(true); err != nil {
 		t.Fatal(err)
 	}
-	if err := block.Encode(hexStrings); err != nil || !slices.Equal(hexStrings, want) {
+	if err := block.EncodeInto(hexStrings); err != nil || !slices.Equal(hexStrings, want) {
 		t.Fatal(hexStrings, err)
 	}
 	if enabled, err := block.SoloEnabled(); !enabled || err != nil {

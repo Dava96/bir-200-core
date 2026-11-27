@@ -18,9 +18,9 @@ func Decode(hexStrings []string) (Block, error) {
 	return b, nil
 }
 
-// Encode writes the eight bytes to an existing block. It keeps the spelling
+// EncodeInto writes the eight bytes to an existing block. It keeps the spelling
 // of equivalent hexadecimal strings and preserves all hexadecimal strings after the block.
-func (b Block) Encode(hexStrings []string) error {
+func (b Block) EncodeInto(hexStrings []string) error {
 	if len(hexStrings) < BlockSize {
 		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", Key, BlockSize, len(hexStrings))
 	}
@@ -88,5 +88,5 @@ func (b *Block) Set(p Parameter, value int) error {
 
 // WriteTo writes the effects loop settings to hexadecimal strings.
 //
-// Deprecated: Use Encode.
-func (b Block) WriteTo(hexStrings []string) error { return b.Encode(hexStrings) }
+// Deprecated: Use EncodeInto.
+func (b Block) WriteTo(hexStrings []string) error { return b.EncodeInto(hexStrings) }

@@ -36,7 +36,7 @@ func TestLevelEncoding(t *testing.T) {
 			if err := block.Set(field.p, c.value); err != nil {
 				t.Fatal(err)
 			}
-			if err := block.Encode(hexStrings); err != nil {
+			if err := block.EncodeInto(hexStrings); err != nil {
 				t.Fatal(err)
 			}
 			if got, err := block.Value(field.p); err != nil || got != c.value || !slices.Equal(hexStrings, want) {
@@ -103,7 +103,7 @@ func TestSwitchAndAdjust(t *testing.T) {
 	if got, err := block.Value(sendreturn.Adjust); err != nil || got != 100 {
 		t.Fatal(got, err)
 	}
-	if err := block.Encode(hexStrings); err != nil {
+	if err := block.EncodeInto(hexStrings); err != nil {
 		t.Fatal(err)
 	}
 	if want := strings.Fields("00 FE 06 04 06 04 64 00 fa"); !slices.Equal(hexStrings, want) {

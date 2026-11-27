@@ -25,7 +25,7 @@ func TestBlockSizeAndCopy(t *testing.T) {
 	if v, err := original.Value(sendreturn.SendLevel); err != nil || v != 100 {
 		t.Fatal(v, err)
 	}
-	if err := edited.Encode(hexStrings); err != nil {
+	if err := edited.EncodeInto(hexStrings); err != nil {
 		t.Fatal(err)
 	}
 	if want := strings.Fields("00 00 09 06 06 04 00 00"); !slices.Equal(hexStrings, want) {
@@ -52,7 +52,7 @@ func TestBlockPreservesUnknownValues(t *testing.T) {
 	if err := b.SetPosition(sendreturn.PostEQ); err != nil {
 		t.Fatal(err)
 	}
-	if err := b.Encode(hexStrings); err != nil {
+	if err := b.EncodeInto(hexStrings); err != nil {
 		t.Fatal(err)
 	}
 	if want := strings.Fields("00 fe 00 10 06 04 00 01 extra"); !slices.Equal(hexStrings, want) {
@@ -69,7 +69,7 @@ func TestBlockConversionErrors(t *testing.T) {
 		}
 	}
 	var b sendreturn.Block
-	if err := b.Encode(hexStrings[:7]); err == nil || !slices.Equal(hexStrings, before) {
+	if err := b.EncodeInto(hexStrings[:7]); err == nil || !slices.Equal(hexStrings, before) {
 		t.Fatal("short write changed the record")
 	}
 }
