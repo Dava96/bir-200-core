@@ -8,11 +8,12 @@ import (
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/expression"
 	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-const knownPatchBlockCount = 10
+const knownPatchBlockCount = 11
 
 func reserve(record EncodedBlocks, key string, size int) {
 	if _, ok := record[key]; !ok {
@@ -30,6 +31,10 @@ func (p *Patch) Encode() (EncodedBlocks, error) {
 	}
 	reserve(out, amp.Key, amp.BlockSize)
 	if err := p.amplifier.EncodeInto(out[amp.Key]); err != nil {
+		return nil, err
+	}
+	reserve(out, expression.Key, expression.BlockSize)
+	if err := p.expressionPedal.EncodeInto(out[expression.Key]); err != nil {
 		return nil, err
 	}
 	reserve(out, ambience.Key, ambience.BlockSize)
