@@ -100,3 +100,18 @@ func (b *Block) Set(ch Channel, p Parameter, value float64) error {
 	}
 	return nil
 }
+
+// Enabled reports whether the selected EQ channel is on.
+func (b *Block) Enabled(ch Channel) (bool, error) {
+	value, err := b.Value(ch, Enabled)
+	return value == switchOn, err
+}
+
+// SetEnabled turns the selected EQ channel on or off.
+// If the channels are linked, it sets both channels.
+func (b *Block) SetEnabled(ch Channel, enabled bool) error {
+	if enabled {
+		return b.Set(ch, Enabled, switchOn)
+	}
+	return b.Set(ch, Enabled, switchOff)
+}
