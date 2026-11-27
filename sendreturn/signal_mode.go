@@ -1,6 +1,5 @@
 package sendreturn
 
-// SignalMode selects the return channels and the direct signal mix.
 type SignalMode uint8
 
 const (

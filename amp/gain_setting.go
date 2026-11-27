@@ -1,6 +1,5 @@
 package amp
 
-// GainSetting selects the low, middle, or high gain setting.
 type GainSetting uint8
 
 const (

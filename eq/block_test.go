@@ -9,7 +9,6 @@ import (
 )
 
 func TestOffsetsAndUnits(t *testing.T) {
-	// The expected bytes follow the parameter order in the channel block.
 	cases := []struct {
 		p         eq.Parameter
 		value     float64

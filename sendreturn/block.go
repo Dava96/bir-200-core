@@ -6,10 +6,8 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
-// Block stores the eight bytes of PATCH%SR. A copy has its own settings.
 type Block struct{ data [BlockSize]byte }
 
-// Decode reads the first eight hexadecimal strings. It accepts unknown parameter values.
 func Decode(hexStrings []string) (Block, error) {
 	var b Block
 	if err := hexbyte.Read(Key, hexStrings, b.data[:]); err != nil {
@@ -18,8 +16,6 @@ func Decode(hexStrings []string) (Block, error) {
 	return b, nil
 }
 
-// EncodeInto writes the eight bytes to an existing block. It keeps the spelling
-// of equivalent hexadecimal strings and preserves all hexadecimal strings after the block.
 func (b Block) EncodeInto(hexStrings []string) error {
 	if len(hexStrings) < BlockSize {
 		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", Key, BlockSize, len(hexStrings))

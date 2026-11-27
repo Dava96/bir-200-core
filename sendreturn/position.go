@@ -1,6 +1,5 @@
 package sendreturn
 
-// Position identifies the location of the loop in the signal path.
 type Position uint8
 
 const (

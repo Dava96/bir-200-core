@@ -1,4 +1,3 @@
-// Package eq edits the memory and system equalizers in an IR-200 .alb bank.
 package eq
 
 import (
@@ -6,7 +5,6 @@ import (
 	"slices"
 )
 
-// Parameter is the byte offset of a setting in a channel block.
 type Parameter uint8
 
 const (
@@ -99,7 +97,6 @@ func (p Parameter) encode(value float64) (byte, error) {
 	}
 }
 
-// MidBand selects the low-mid or high-mid band of the parametric equalizer.
 type MidBand uint8
 
 const (

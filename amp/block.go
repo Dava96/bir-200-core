@@ -8,10 +8,8 @@ import (
 
 const BlockSize = int(parameterCount)
 
-// Block contains the nine bytes of PATCH%AMP.
 type Block struct{ data [parameterCount]byte }
 
-// Decode reads the nine known bytes.
 func Decode(hexStrings []string) (Block, error) {
 	var b Block
 	if err := hexbyte.Read(Key, hexStrings, b.data[:]); err != nil {
@@ -20,7 +18,6 @@ func Decode(hexStrings []string) (Block, error) {
 	return b, nil
 }
 
-// EncodeInto updates the known bytes in a destination block. It preserves extension hexadecimal strings.
 func (b *Block) EncodeInto(hexStrings []string) error {
 	if len(hexStrings) < len(b.data) {
 		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", Key, len(b.data), len(hexStrings))

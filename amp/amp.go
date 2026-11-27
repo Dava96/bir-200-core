@@ -1,12 +1,9 @@
-// Package amp reads and edits the nine amplifier parameters in an IR-200 patch.
 package amp
 
 import "fmt"
 
-// Key identifies the amplifier block in a userPatch record.
 const Key = "PATCH%AMP"
 
-// Parameter is the byte offset of a setting in the amplifier block.
 type Parameter uint8
 
 const (
@@ -24,7 +21,7 @@ const (
 
 const (
 	MaxGain  = 120
-	MaxLevel = 100 // MaxLevel also applies to bass, middle, treble, and solo level.
+	MaxLevel = 100
 )
 
 func (p Parameter) maximum() int {

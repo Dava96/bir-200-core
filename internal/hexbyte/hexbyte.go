@@ -1,4 +1,3 @@
-// Package hexbyte converts a byte to or from two hexadecimal digits in an .alb file.
 package hexbyte
 
 import (

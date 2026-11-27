@@ -1,6 +1,5 @@
 package amp
 
-// Model identifies the amplifier model. The first byte of PATCH%AMP contains this value.
 type Model uint8
 
 const (
