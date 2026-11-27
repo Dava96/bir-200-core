@@ -111,7 +111,10 @@ func midiAddress(n int) address {
 }
 
 func frame(cmd byte, addr address, data []byte) []byte {
-	msg := append(bytes.Clone(header), cmd)
+	const commandAndTrailerSize = 3
+	msg := make([]byte, 0, len(header)+len(addr)+len(data)+commandAndTrailerSize)
+	msg = append(msg, header...)
+	msg = append(msg, cmd)
 	msg = append(msg, addr[:]...)
 	msg = append(msg, data...)
 	return append(msg, checksum(msg[len(header)+1:]), endSysEx)

@@ -10,8 +10,12 @@ import (
 func TestLoaderCoefficientEnvelope(t *testing.T) {
 	words := make([]byte, 13416)
 	copy(words, []byte{0xF5, 0xAE, 0xEE, 0x3C, 0xEC, 0x7E, 0x3E, 0x3D, 0x45, 0x8E, 0xA8, 0x3D, 0xEB, 0xE3, 0xBC, 0x3D})
-	got, err := encryptCoefficients(words)
+	raw, err := encryptCoefficients(words)
 	if err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := json.Unmarshal(raw, &got); err != nil {
 		t.Fatal(err)
 	}
 	const loaderPrefix = "3A3BE953688D100F25638569A44F690A7FBF7DC41989D03A6364BD7ACC561D17"

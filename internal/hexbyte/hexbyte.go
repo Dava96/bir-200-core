@@ -17,4 +17,19 @@ func Parse(hexString string) (byte, error) {
 	return 0, fmt.Errorf("invalid hexadecimal string %q", hexString)
 }
 
-func Format(value byte) string { return fmt.Sprintf("%02X", value) }
+var uppercaseHex = func() string {
+	const digits = "0123456789ABCDEF"
+	var pairs [len(digits) * len(digits) * hexDigitsPerByte]byte
+	for high := range len(digits) {
+		for low := range len(digits) {
+			i := (high*len(digits) + low) * hexDigitsPerByte
+			pairs[i], pairs[i+1] = digits[high], digits[low]
+		}
+	}
+	return string(pairs[:])
+}()
+
+func Format(value byte) string {
+	i := int(value) * hexDigitsPerByte
+	return uppercaseHex[i : i+hexDigitsPerByte]
+}

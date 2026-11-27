@@ -6,9 +6,10 @@ import (
 	"crypto/cipher"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
-	"strings"
 
+	"github.com/Dava96/bir-200-core/internal/hexbyte"
 	"github.com/Dava96/bir-200-core/ir/wav"
 )
 
@@ -24,9 +25,9 @@ const (
 	coefficientIV       = "\xd0\x65\x49\x7b\x06\xbe\x5c\x52\xa8\x5f\x5b\xd6\xea\xd6\x59\x37"
 )
 
-func encryptCoefficients(words []byte) (string, error) {
+func encryptCoefficients(words []byte) (json.RawMessage, error) {
 	if len(words) != coefficientBinarySize {
-		return "", fmt.Errorf("impulse response coefficients: need %d bytes, got %d", coefficientBinarySize, len(words))
+		return nil, fmt.Errorf("impulse response coefficients: need %d bytes, got %d", coefficientBinarySize, len(words))
 	}
 
 	payload := make([]byte, WireCoefficientSize+coefficientPadding)
@@ -34,16 +35,23 @@ func encryptCoefficients(words []byte) (string, error) {
 	return encryptCoefficientPayload(payload)
 }
 
-func encryptCoefficientPayload(payload []byte) (string, error) {
+func encryptCoefficientPayload(payload []byte) (json.RawMessage, error) {
 	for i := WireCoefficientSize; i < len(payload); i++ {
 		payload[i] = coefficientPadding
 	}
 	block, err := aes.NewCipher([]byte(coefficientKey))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	cipher.NewCBCEncrypter(block, []byte(coefficientIV)).CryptBlocks(payload, payload)
-	return strings.ToUpper(hex.EncodeToString(payload)), nil
+	const hexByteWidth = 2
+	const quotes = "\"\""
+	raw := make(json.RawMessage, hex.EncodedLen(len(payload))+len(quotes))
+	raw[0], raw[len(raw)-1] = '"', '"'
+	for i, value := range payload {
+		copy(raw[1+i*hexByteWidth:], hexbyte.Format(value))
+	}
+	return raw, nil
 }
 
 // Coefficients decrypts the slot payload and returns the coefficient words as

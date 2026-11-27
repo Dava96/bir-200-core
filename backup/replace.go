@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -95,14 +96,45 @@ func checkDestination(path string, expected []byte) (os.FileMode, error) {
 	if !info.Mode().IsRegular() {
 		return 0, errors.New("the destination is no longer a regular file")
 	}
-	current, err := os.ReadFile(path)
-	if err != nil {
-		return 0, fmt.Errorf("read destination: %w", err)
-	}
-	if !bytes.Equal(current, expected) {
+	if info.Size() != int64(len(expected)) {
 		return 0, ErrBackupChanged
 	}
+	if err := compareDestination(path, expected); err != nil {
+		return 0, err
+	}
 	return info.Mode().Perm(), nil
+}
+
+func compareDestination(path string, expected []byte) error {
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("read destination: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+
+	const compareChunkSize = 64 * 1024
+	buf := make([]byte, min(len(expected), compareChunkSize))
+	for len(expected) > 0 {
+		chunk := buf[:min(len(buf), len(expected))]
+		if _, err := io.ReadFull(file, chunk); err != nil {
+			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+				return ErrBackupChanged
+			}
+			return fmt.Errorf("read destination: %w", err)
+		}
+		if !bytes.Equal(chunk, expected[:len(chunk)]) {
+			return ErrBackupChanged
+		}
+		expected = expected[len(chunk):]
+	}
+	var trailing [1]byte
+	if _, err := io.ReadFull(file, trailing[:]); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return fmt.Errorf("read destination: %w", err)
+	}
+	return ErrBackupChanged
 }
 
 func writeTemp(dir, pattern string, data []byte, mode os.FileMode) (path string, err error) {

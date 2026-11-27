@@ -79,3 +79,19 @@ func TestReplaceFileLeavesDestinationIntactWhenRecoveryFails(t *testing.T) {
 		t.Fatalf("failed recovery changed the destination: %v", err)
 	}
 }
+
+func TestReplaceFileRejectsSameSizeChange(t *testing.T) {
+	file, path, original := replaceFixture(t)
+	current := bytes.Replace(original, []byte("IR-200"), []byte("IR-201"), 1)
+	const mode = 0600
+	if err := os.WriteFile(path, current, mode); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := file.ReplaceFile(path, original, nil); !errors.Is(err, ErrBackupChanged) {
+		t.Fatalf("unexpected same-size stale save: %v", err)
+	}
+	readBack, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(readBack, current) {
+		t.Fatalf("stale save changed the destination: %v", err)
+	}
+}
