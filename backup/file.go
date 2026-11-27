@@ -2,6 +2,7 @@ package backup
 
 import (
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"maps"
 
@@ -32,9 +33,13 @@ func (f *File) sections() map[string]any {
 		"device": &f.Device, "formatRev": &f.FormatRevision,
 	}
 }
+func decodeJSON(data []byte, dst any) error {
+	return jsonv2.Unmarshal(data, dst, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+}
+
 func Decode(data []byte) (*File, error) {
 	var f File
-	if err := json.Unmarshal(data, &f.extra); err != nil {
+	if err := decodeJSON(data, &f.extra); err != nil {
 		return nil, err
 	}
 	if f.extra == nil {
@@ -53,7 +58,7 @@ func Decode(data []byte) (*File, error) {
 			f.omitted[key] = true
 			continue
 		}
-		if err := json.Unmarshal(raw, dst); err != nil {
+		if err := decodeJSON(raw, dst); err != nil {
 			return nil, fmt.Errorf("%s: %w", key, err)
 		}
 		delete(f.extra, key)
