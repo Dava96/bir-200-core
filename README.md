@@ -22,6 +22,8 @@ if err := file.MIDI.SetDestination(128, 127); err != nil {
 encoded, err := file.Encode()
 ```
 
+Use `file.ReplaceFile(path, data, recovery)` to save over an existing backup. Pass the exact bytes read from the destination as `data`. To preserve a recovery copy, pass a `backup.RecoveryCopy` with an existing directory and a file name pattern such as `bank-recovery-*.alb`. On success, use the returned `Contents` as the expected bytes for the next save. If a later step fails after the recovery copy is created, the result still includes its path.
+
 ## User IR import
 
 `File.ImportWAV(slot, filename, wavBytes, channel)` converts a WAV and replaces the selected user IR in the in-memory backup. Slots run from 1 to 128. Use channel 0 for mono or stereo left and 1 for stereo right. To keep both sides, import them into two slots. Call `File.Encode()` to serialize the result.
