@@ -5,6 +5,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/Dava96/bir-200-core/bank"
 	"github.com/Dava96/bir-200-core/cabinet"
@@ -108,3 +109,5 @@ func (f *File) UnmarshalJSON(data []byte) error {
 	}
 	return err
 }
+
+func (f *File) UnknownSections() []string { return slices.Sorted(maps.Keys(f.extra)) }

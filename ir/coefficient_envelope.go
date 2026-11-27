@@ -46,6 +46,25 @@ func encryptCoefficientPayload(payload []byte) (string, error) {
 }
 
 func (s Slot) Coefficients() ([]byte, error) {
+	digits, err := s.decryptCoefficientDigits()
+	if err != nil {
+		return nil, err
+	}
+	return decodeCoefficientWords(digits)
+}
+
+func (s Slot) WireCoefficients() ([]byte, error) {
+	digits, err := s.decryptCoefficientDigits()
+	if err != nil {
+		return nil, err
+	}
+	if err := validateCoefficientDigits(digits); err != nil {
+		return nil, err
+	}
+	return digits, nil
+}
+
+func (s Slot) decryptCoefficientDigits() ([]byte, error) {
 	encoded, err := s.EncryptedCoefficients()
 	if err != nil {
 		return nil, err
@@ -65,7 +84,7 @@ func (s Slot) Coefficients() ([]byte, error) {
 	if !bytes.Equal(payload[WireCoefficientSize:], bytes.Repeat([]byte{coefficientPadding}, coefficientPadding)) {
 		return nil, fmt.Errorf("invalid encrypted impulse response padding")
 	}
-	return decodeCoefficientWords(payload[:WireCoefficientSize])
+	return payload[:WireCoefficientSize], nil
 }
 
 func decodeCoefficientWords(payload []byte) ([]byte, error) {
