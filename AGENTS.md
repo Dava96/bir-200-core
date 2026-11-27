@@ -1,6 +1,6 @@
 # Go conventions
 
-Before writing API docs, read the implementation and relevant tests. Identify what a caller needs to know to use the API correctly, especially what gets changed, when it takes effect, and what state can remain after an error. Put shared conventions on the package or type, and use a worked example when the caller needs several operations in sequence. Follow the [Go documentation style](README.md#go-documentation-style). Run `golangci-lint run ./...` and `vale --no-global .` from the repository root.
+Use the [Go API documentation skill](.agents/skills/go-api-documentation/SKILL.md) when writing or revising Go comments, API examples, or developer documentation for the library. Check the implementation and tests for the behavior callers rely on. Run `golangci-lint run ./...` and `vale --no-global .` from the repository root.
 
 Use `bool` for settings whose two states mean off/on or false/true. Translate between `false`/`true` and the device bytes `0`/`1` in the codec. Use named choices for two distinct modes such as Parametric and Graphic. Keep numeric controls such as Noise Suppressor threshold numeric, including when zero means OFF.
 
