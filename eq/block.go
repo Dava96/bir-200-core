@@ -58,19 +58,6 @@ func (b *Block) write(record map[string][]string, key string) error {
 	return nil
 }
 
-func (b *Block) Linked() (bool, error) { return decodeLink(b.link) }
-func (b *Block) SetLinked(linked bool) error {
-	previous, err := b.Linked()
-	if err != nil || previous == linked {
-		return err
-	}
-	if linked {
-		b.link = switchOn
-	} else {
-		b.link = switchOff
-	}
-	return nil
-}
 func (b *Block) Value(ch Channel, p Parameter) (float64, error) {
 	if ch > B || p >= parameterCount {
 		return 0, fmt.Errorf("invalid EQ channel %d or parameter %d", ch, p)
@@ -90,16 +77,4 @@ func (b *Block) Set(ch Channel, p Parameter, value float64) error {
 	}
 	b.channels[ch][p] = raw
 	return nil
-}
-
-func (b *Block) Enabled(ch Channel) (bool, error) {
-	value, err := b.Value(ch, Enabled)
-	return value == switchOn, err
-}
-
-func (b *Block) SetEnabled(ch Channel, enabled bool) error {
-	if enabled {
-		return b.Set(ch, Enabled, switchOn)
-	}
-	return b.Set(ch, Enabled, switchOff)
 }

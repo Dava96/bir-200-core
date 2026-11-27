@@ -34,29 +34,6 @@ const (
 
 var channelKeys = [channelCount]string{A: KeyA, B: KeyB}
 
-func (b *Block) DecodeChannels(record map[string][]string) error {
-	var channels [channelCount][ChannelSize]byte
-	for ch, key := range channelKeys {
-		if err := hexbyte.Read(key, record[key], channels[ch][:]); err != nil {
-			return err
-		}
-	}
-	b.channels = channels
-	return nil
-}
-
-func (b *Block) EncodeChannelsInto(record map[string][]string) error {
-	for _, key := range channelKeys {
-		if len(record[key]) < ChannelSize {
-			return fmt.Errorf("%s: need %d hexadecimal strings, got %d", key, ChannelSize, len(record[key]))
-		}
-	}
-	for ch, key := range channelKeys {
-		hexbyte.Write(record[key], b.channels[ch][:])
-	}
-	return nil
-}
-
 func (b *Block) Selection(ch Channel) (Selection, error) {
 	if ch >= channelCount {
 		return 0, fmt.Errorf("invalid cabinet channel %d", ch)

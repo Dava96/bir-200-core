@@ -6,6 +6,8 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
+const BlockSize = 8
+
 type Block struct{ data [BlockSize]byte }
 
 func Decode(hexStrings []string) (Block, error) {
@@ -22,27 +24,6 @@ func (b Block) EncodeInto(hexStrings []string) error {
 	}
 	hexbyte.Write(hexStrings, b.data[:])
 	return nil
-}
-
-func (p Parameter) usesNibblePair() bool {
-	return p == SendLevel || p == ReturnLevel
-}
-
-func (p Parameter) maximum() (int, error) {
-	switch p {
-	case Switch:
-		return 1, nil
-	case LoopMode:
-		return int(DirectMixStereo), nil
-	case SendLevel, ReturnLevel:
-		return MaxLevel, nil
-	case Adjust:
-		return MaxAdjust, nil
-	case LoopPosition:
-		return int(PostEQ), nil
-	default:
-		return 0, fmt.Errorf("%s: invalid parameter offset %d", Key, p)
-	}
 }
 
 func (b Block) Value(p Parameter) (int, error) {

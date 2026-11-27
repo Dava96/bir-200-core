@@ -2,30 +2,15 @@ package cabinet
 
 import (
 	"fmt"
+
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
-
-const Key = "PATCH%CAB"
 
 const (
 	linkOffset = iota
 	outputModeOffset
 	adjustOffset
 	BlockSize
-)
-
-const (
-	MinAdjust      = 0
-	MaxAdjust      = 100
-	linkOff   byte = 0
-	linkOn    byte = 1
-)
-
-type OutputMode uint8
-
-const (
-	MonoMix OutputMode = iota
-	Stereo
 )
 
 type Block struct {
@@ -49,50 +34,25 @@ func (b Block) EncodeInto(hexStrings []string) error {
 	return nil
 }
 
-func (b Block) Linked() (bool, error) {
-	raw := b.data[linkOffset]
-	if raw > linkOn {
-		return false, fmt.Errorf("%s[%d]: unknown A/B link value 0x%02X", Key, linkOffset, raw)
+func (b *Block) DecodeChannels(record map[string][]string) error {
+	var channels [channelCount][ChannelSize]byte
+	for ch, key := range channelKeys {
+		if err := hexbyte.Read(key, record[key], channels[ch][:]); err != nil {
+			return err
+		}
 	}
-	return raw == linkOn, nil
-}
-
-func (b *Block) SetLinked(linked bool) {
-	if linked {
-		b.data[linkOffset] = linkOn
-	} else {
-		b.data[linkOffset] = linkOff
-	}
-}
-
-func (b Block) OutputMode() (OutputMode, error) {
-	mode := OutputMode(b.data[outputModeOffset])
-	if mode > Stereo {
-		return 0, fmt.Errorf("%s[%d]: unknown output mode 0x%02X", Key, outputModeOffset, mode)
-	}
-	return mode, nil
-}
-
-func (b *Block) SetOutputMode(mode OutputMode) error {
-	if mode > Stereo {
-		return fmt.Errorf("%s[%d]: unknown output mode 0x%02X", Key, outputModeOffset, mode)
-	}
-	b.data[outputModeOffset] = byte(mode)
+	b.channels = channels
 	return nil
 }
 
-func (b Block) Adjust() (uint8, error) {
-	raw := b.data[adjustOffset]
-	if raw > MaxAdjust {
-		return 0, fmt.Errorf("%s[%d]: unsupported adjust byte 0x%02X", Key, adjustOffset, raw)
+func (b *Block) EncodeChannelsInto(record map[string][]string) error {
+	for _, key := range channelKeys {
+		if len(record[key]) < ChannelSize {
+			return fmt.Errorf("%s: need %d hexadecimal strings, got %d", key, ChannelSize, len(record[key]))
+		}
 	}
-	return raw, nil
-}
-
-func (b *Block) SetAdjust(value int) error {
-	if value < MinAdjust || value > MaxAdjust {
-		return fmt.Errorf("%s[%d]: adjust %d outside %d..%d", Key, adjustOffset, value, MinAdjust, MaxAdjust)
+	for ch, key := range channelKeys {
+		hexbyte.Write(record[key], b.channels[ch][:])
 	}
-	b.data[adjustOffset] = byte(value)
 	return nil
 }

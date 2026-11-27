@@ -22,3 +22,29 @@ func decodeLink(raw byte) (bool, error) {
 	}
 	return raw == switchOn, nil
 }
+
+func (b *Block) Linked() (bool, error) { return decodeLink(b.link) }
+func (b *Block) SetLinked(linked bool) error {
+	previous, err := b.Linked()
+	if err != nil || previous == linked {
+		return err
+	}
+	if linked {
+		b.link = switchOn
+	} else {
+		b.link = switchOff
+	}
+	return nil
+}
+
+func (b *Block) Enabled(ch Channel) (bool, error) {
+	value, err := b.Value(ch, Enabled)
+	return value == switchOn, err
+}
+
+func (b *Block) SetEnabled(ch Channel, enabled bool) error {
+	if enabled {
+		return b.Set(ch, Enabled, switchOn)
+	}
+	return b.Set(ch, Enabled, switchOff)
+}

@@ -6,22 +6,6 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
-const Key = "PATCH%NS"
-
-type Parameter uint8
-
-const (
-	Threshold Parameter = iota
-	Release
-	parameterCount
-)
-
-const (
-	MinValue     = 0
-	MaxValue     = 100
-	ThresholdOff = MinValue
-)
-
 const BlockSize = int(parameterCount)
 
 type Block struct{ data [parameterCount]byte }
