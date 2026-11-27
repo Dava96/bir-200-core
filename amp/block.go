@@ -14,7 +14,7 @@ type Block struct{ data [parameterCount]byte }
 // Decode reads the nine known bytes.
 func Decode(hexStrings []string) (Block, error) {
 	var b Block
-	if err := hexbyte.Read(PatchBlockKey, hexStrings, b.data[:]); err != nil {
+	if err := hexbyte.Read(Key, hexStrings, b.data[:]); err != nil {
 		return Block{}, err
 	}
 	return b, nil
@@ -23,7 +23,7 @@ func Decode(hexStrings []string) (Block, error) {
 // Encode updates the known bytes in a destination block. It preserves extension hexadecimal strings.
 func (b *Block) Encode(hexStrings []string) error {
 	if len(hexStrings) < len(b.data) {
-		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", PatchBlockKey, len(b.data), len(hexStrings))
+		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", Key, len(b.data), len(hexStrings))
 	}
 	hexbyte.Write(hexStrings, b.data[:])
 	return nil
@@ -31,7 +31,7 @@ func (b *Block) Encode(hexStrings []string) error {
 
 func (b *Block) Value(p Parameter) (int, error) {
 	if p >= parameterCount {
-		return 0, fmt.Errorf("%s: invalid offset %d", PatchBlockKey, p)
+		return 0, fmt.Errorf("%s: invalid offset %d", Key, p)
 	}
 	return p.decode(b.data[p])
 }

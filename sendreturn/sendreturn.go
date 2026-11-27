@@ -3,7 +3,8 @@ package sendreturn
 
 import "github.com/Dava96/bir-200-core/alb"
 
-const PatchBlockKey alb.BlockKey = "PATCH%SR"
+// Key identifies the send and return block in a userPatch record.
+const Key alb.BlockKey = "PATCH%SR"
 
 // Parameter is the offset of the first byte of a setting in PATCH%SR.
 type Parameter uint8

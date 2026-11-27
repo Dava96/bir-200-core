@@ -15,9 +15,9 @@ type Block struct {
 	channels [2][parameterCount]byte
 }
 
-func Decode(record map[alb.BlockKey][]string) (Block, error) { return decode(record, PatchBlockKey) }
+func Decode(record map[alb.BlockKey][]string) (Block, error) { return decode(record, PatchKey) }
 func DecodeSystem(record map[alb.BlockKey][]string) (Block, error) {
-	return decode(record, SystemBlockKey)
+	return decode(record, SystemKey)
 }
 func decode(record map[alb.BlockKey][]string, key alb.BlockKey) (Block, error) {
 	var b Block
@@ -37,9 +37,9 @@ func decode(record map[alb.BlockKey][]string, key alb.BlockKey) (Block, error) {
 	return b, nil
 }
 
-func (b *Block) Encode(record map[alb.BlockKey][]string) error { return b.write(record, PatchBlockKey) }
+func (b *Block) Encode(record map[alb.BlockKey][]string) error { return b.write(record, PatchKey) }
 func (b *Block) EncodeSystem(record map[alb.BlockKey][]string) error {
-	return b.write(record, SystemBlockKey)
+	return b.write(record, SystemKey)
 }
 func (b *Block) write(record map[alb.BlockKey][]string, key alb.BlockKey) error {
 	// Verify all three lengths before the first write.

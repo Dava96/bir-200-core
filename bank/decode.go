@@ -33,11 +33,11 @@ func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 }
 
 func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
-	block, err := amp.Decode(unprocessedBlocks[amp.PatchBlockKey])
+	block, err := amp.Decode(unprocessedBlocks[amp.Key])
 	if err != nil {
 		return err
 	}
-	p.takeBlock(unprocessedBlocks, amp.PatchBlockKey, amp.BlockSize)
+	p.takeBlock(unprocessedBlocks, amp.Key, amp.BlockSize)
 	p.amplifier = block
 	return nil
 }
@@ -47,19 +47,19 @@ func (p *Patch) decodeEqualizer(unprocessedBlocks EncodedBlocks) error {
 	if err != nil {
 		return err
 	}
-	p.takeBlock(unprocessedBlocks, eq.PatchBlockKey, 1)
-	p.takeBlock(unprocessedBlocks, eq.PatchBlockKey+"_A", eq.ChannelSize)
-	p.takeBlock(unprocessedBlocks, eq.PatchBlockKey+"_B", eq.ChannelSize)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey, 1)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_A", eq.ChannelSize)
+	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_B", eq.ChannelSize)
 	p.equalizer = block
 	return nil
 }
 
 func (p *Patch) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
-	block, err := sendreturn.Decode(unprocessedBlocks[sendreturn.PatchBlockKey])
+	block, err := sendreturn.Decode(unprocessedBlocks[sendreturn.Key])
 	if err != nil {
 		return err
 	}
-	p.takeBlock(unprocessedBlocks, sendreturn.PatchBlockKey, sendreturn.BlockSize)
+	p.takeBlock(unprocessedBlocks, sendreturn.Key, sendreturn.BlockSize)
 	p.effectsLoop = block
 	return nil
 }

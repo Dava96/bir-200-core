@@ -14,7 +14,7 @@ func decodeFixture(t *testing.T, key alb.BlockKey) (map[alb.BlockKey][]string, *
 	t.Helper()
 	data := record(key)
 	decode := eq.Decode
-	if key == eq.SystemBlockKey {
+	if key == eq.SystemKey {
 		decode = eq.DecodeSystem
 	}
 	block, err := decode(data)
