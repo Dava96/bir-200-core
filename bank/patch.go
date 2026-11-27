@@ -1,6 +1,7 @@
 package bank
 
 import (
+	"github.com/Dava96/bir-200-core/alb"
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/eq"
 	"github.com/Dava96/bir-200-core/sendreturn"
@@ -10,7 +11,7 @@ import (
 type HexString = string
 
 // EncodedBlocks maps block keys to their hexadecimal strings.
-type EncodedBlocks map[string][]HexString
+type EncodedBlocks map[alb.BlockKey][]HexString
 
 // Patch owns one userPatch record. Use DecodePatch to load it.
 type Patch struct {

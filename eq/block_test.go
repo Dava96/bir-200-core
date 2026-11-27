@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/Dava96/bir-200-core/alb"
 	"github.com/Dava96/bir-200-core/eq"
 )
 
@@ -23,10 +24,10 @@ func TestOffsetsAndUnits(t *testing.T) {
 		{eq.Band250Hz, 7, "1B"}, {eq.Band500Hz, 8, "1C"}, {eq.Band1kHz, 9, "1D"},
 		{eq.Band2kHz, 10, "1E"}, {eq.Band4kHz, 11, "1F"}, {eq.Band8kHz, 12, "20"}, {eq.Band16kHz, 13, "21"},
 	}
-	for _, key := range []string{eq.PatchKey, eq.SystemKey} {
+	for _, key := range []alb.BlockKey{eq.PatchBlockKey, eq.SystemBlockKey} {
 		data, block := decodeFixture(t, key)
 		encode := block.Encode
-		if key == eq.SystemKey {
+		if key == eq.SystemBlockKey {
 			encode = block.EncodeSystem
 		}
 		for offset, c := range cases {
@@ -47,7 +48,7 @@ func TestOffsetsAndUnits(t *testing.T) {
 }
 
 func TestLinkTransitions(t *testing.T) {
-	const key = eq.PatchKey
+	const key = eq.PatchBlockKey
 	data := record(key)
 	data[key+"_A"][1] = "FE"
 	block, err := eq.Decode(data)
@@ -90,7 +91,7 @@ func TestLinkTransitions(t *testing.T) {
 }
 
 func TestInvalidEditsAreAtomic(t *testing.T) {
-	const key = eq.PatchKey
+	const key = eq.PatchBlockKey
 	data, block := decodeFixture(t, key)
 	before := *block
 	for _, c := range []struct {
@@ -121,13 +122,13 @@ func TestInvalidEditsAreAtomic(t *testing.T) {
 }
 
 func TestEncodeValidatesAllLengthsBeforeWriting(t *testing.T) {
-	for _, key := range []string{eq.PatchKey, eq.SystemKey} {
+	for _, key := range []alb.BlockKey{eq.PatchBlockKey, eq.SystemBlockKey} {
 		_, block := decodeFixture(t, key)
 		encode := block.Encode
-		if key == eq.SystemKey {
+		if key == eq.SystemBlockKey {
 			encode = block.EncodeSystem
 		}
-		for _, short := range []string{key, key + "_A", key + "_B"} {
+		for _, short := range []alb.BlockKey{key, key + "_A", key + "_B"} {
 			dst := record(key)
 			dst[key][0] = "01"
 			dst[key+"_A"][eq.LowGain] = "28"

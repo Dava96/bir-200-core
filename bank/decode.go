@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Dava96/bir-200-core/alb"
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/eq"
 	"github.com/Dava96/bir-200-core/sendreturn"
@@ -32,11 +33,11 @@ func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 }
 
 func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
-	block, err := amp.Decode(unprocessedBlocks[amp.PatchKey])
+	block, err := amp.Decode(unprocessedBlocks[amp.PatchBlockKey])
 	if err != nil {
 		return err
 	}
-	p.takeBlock(unprocessedBlocks, amp.PatchKey, amp.BlockSize)
+	p.takeBlock(unprocessedBlocks, amp.PatchBlockKey, amp.BlockSize)
 	p.amplifier = block
 	return nil
 }
@@ -46,26 +47,26 @@ func (p *Patch) decodeEqualizer(unprocessedBlocks EncodedBlocks) error {
 	if err != nil {
 		return err
 	}
-	p.takeBlock(unprocessedBlocks, eq.PatchKey, 1)
-	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_A", eq.ChannelSize)
-	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_B", eq.ChannelSize)
+	p.takeBlock(unprocessedBlocks, eq.PatchBlockKey, 1)
+	p.takeBlock(unprocessedBlocks, eq.PatchBlockKey+"_A", eq.ChannelSize)
+	p.takeBlock(unprocessedBlocks, eq.PatchBlockKey+"_B", eq.ChannelSize)
 	p.equalizer = block
 	return nil
 }
 
 func (p *Patch) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
-	block, err := sendreturn.Decode(unprocessedBlocks[sendreturn.PatchKey])
+	block, err := sendreturn.Decode(unprocessedBlocks[sendreturn.PatchBlockKey])
 	if err != nil {
 		return err
 	}
-	p.takeBlock(unprocessedBlocks, sendreturn.PatchKey, sendreturn.BlockSize)
+	p.takeBlock(unprocessedBlocks, sendreturn.PatchBlockKey, sendreturn.BlockSize)
 	p.effectsLoop = block
 	return nil
 }
 
 // takeBlock removes a known key from the working map. It keeps a private copy
 // if the block contains lowercase digits or extra fields.
-func (p *Patch) takeBlock(unprocessedBlocks EncodedBlocks, key string, size int) {
+func (p *Patch) takeBlock(unprocessedBlocks EncodedBlocks, key alb.BlockKey, size int) {
 	hexStrings, ok := unprocessedBlocks[key]
 	if !ok {
 		return

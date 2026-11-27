@@ -12,7 +12,7 @@ type Block struct{ data [BlockSize]byte }
 // Decode reads the first eight hexadecimal strings. It accepts unknown parameter values.
 func Decode(hexStrings []string) (Block, error) {
 	var b Block
-	if err := hexbyte.Read(PatchKey, hexStrings, b.data[:]); err != nil {
+	if err := hexbyte.Read(PatchBlockKey, hexStrings, b.data[:]); err != nil {
 		return Block{}, err
 	}
 	return b, nil
@@ -22,7 +22,7 @@ func Decode(hexStrings []string) (Block, error) {
 // of equivalent hexadecimal strings and preserves all hexadecimal strings after the block.
 func (b Block) Encode(hexStrings []string) error {
 	if len(hexStrings) < BlockSize {
-		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", PatchKey, BlockSize, len(hexStrings))
+		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", PatchBlockKey, BlockSize, len(hexStrings))
 	}
 	hexbyte.Write(hexStrings, b.data[:])
 	return nil
@@ -48,7 +48,7 @@ func (p Parameter) maximum() (int, error) {
 	case LoopPosition:
 		return int(PostEQ), nil
 	default:
-		return 0, fmt.Errorf("%s: invalid parameter offset %d", PatchKey, p)
+		return 0, fmt.Errorf("%s: invalid parameter offset %d", PatchBlockKey, p)
 	}
 }
 
@@ -61,11 +61,11 @@ func (b Block) Value(p Parameter) (int, error) {
 	if p.width() == 2 {
 		raw, err = hexbyte.JoinNibbles(raw, b.data[p+1])
 		if err != nil {
-			return 0, fmt.Errorf("%s[%d]: %w", PatchKey, p, err)
+			return 0, fmt.Errorf("%s[%d]: %w", PatchBlockKey, p, err)
 		}
 	}
 	if int(raw) > maxValue {
-		return 0, fmt.Errorf("%s[%d]: value %d exceeds %d", PatchKey, p, raw, maxValue)
+		return 0, fmt.Errorf("%s[%d]: value %d exceeds %d", PatchBlockKey, p, raw, maxValue)
 	}
 	return int(raw), nil
 }
@@ -76,7 +76,7 @@ func (b *Block) Set(p Parameter, value int) error {
 		return err
 	}
 	if value < 0 || value > maxValue {
-		return fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchKey, p, value, maxValue)
+		return fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchBlockKey, p, value, maxValue)
 	}
 	if p.width() == 2 {
 		b.data[p], b.data[p+1] = hexbyte.SplitNibbles(byte(value))

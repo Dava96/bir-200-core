@@ -7,7 +7,7 @@ import (
 )
 
 func TestQFactorValues(t *testing.T) {
-	_, block := decodeFixture(t, eq.PatchKey)
+	_, block := decodeFixture(t, eq.PatchBlockKey)
 	for _, band := range []eq.MidBand{eq.LowMid, eq.HighMid} {
 		for _, q := range eq.QFactors() {
 			if err := block.SetQFactor(eq.B, band, q); err != nil {

@@ -3,6 +3,7 @@ package eq
 import (
 	"fmt"
 
+	"github.com/Dava96/bir-200-core/alb"
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
@@ -14,9 +15,11 @@ type Block struct {
 	channels [2][parameterCount]byte
 }
 
-func Decode(record map[string][]string) (Block, error)       { return decode(record, PatchKey) }
-func DecodeSystem(record map[string][]string) (Block, error) { return decode(record, SystemKey) }
-func decode(record map[string][]string, key string) (Block, error) {
+func Decode(record map[alb.BlockKey][]string) (Block, error) { return decode(record, PatchBlockKey) }
+func DecodeSystem(record map[alb.BlockKey][]string) (Block, error) {
+	return decode(record, SystemBlockKey)
+}
+func decode(record map[alb.BlockKey][]string, key alb.BlockKey) (Block, error) {
 	var b Block
 	if len(record[key]) < 1 {
 		return Block{}, fmt.Errorf("%s: missing link byte", key)
@@ -26,7 +29,7 @@ func decode(record map[string][]string, key string) (Block, error) {
 		return Block{}, fmt.Errorf("%s[0]: %w", key, err)
 	}
 	b.link = link
-	for ch, suffix := range [...]string{"_A", "_B"} {
+	for ch, suffix := range [...]alb.BlockKey{"_A", "_B"} {
 		if err := hexbyte.Read(key+suffix, record[key+suffix], b.channels[ch][:]); err != nil {
 			return Block{}, err
 		}
@@ -34,9 +37,11 @@ func decode(record map[string][]string, key string) (Block, error) {
 	return b, nil
 }
 
-func (b *Block) Encode(record map[string][]string) error       { return b.write(record, PatchKey) }
-func (b *Block) EncodeSystem(record map[string][]string) error { return b.write(record, SystemKey) }
-func (b *Block) write(record map[string][]string, key string) error {
+func (b *Block) Encode(record map[alb.BlockKey][]string) error { return b.write(record, PatchBlockKey) }
+func (b *Block) EncodeSystem(record map[alb.BlockKey][]string) error {
+	return b.write(record, SystemBlockKey)
+}
+func (b *Block) write(record map[alb.BlockKey][]string, key alb.BlockKey) error {
 	// Verify all three lengths before the first write.
 	link := record[key]
 	channels := [...][]string{record[key+"_A"], record[key+"_B"]}

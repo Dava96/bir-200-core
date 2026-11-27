@@ -1,12 +1,16 @@
 package eq
 
-import "fmt"
+import (
+	"fmt"
 
-// PatchKey and SystemKey identify the memory EQ block and the system EQ block.
+	"github.com/Dava96/bir-200-core/alb"
+)
+
+// PatchBlockKey and SystemBlockKey identify the memory EQ block and the system EQ block.
 // The key for each channel ends in _A or _B.
 const (
-	PatchKey  = "PATCH%EQ"
-	SystemKey = "SYSTEM%EQ"
+	PatchBlockKey  alb.BlockKey = "PATCH%EQ"
+	SystemBlockKey alb.BlockKey = "SYSTEM%EQ"
 )
 
 type Channel uint8

@@ -6,14 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Dava96/bir-200-core/alb"
 	"github.com/Dava96/bir-200-core/eq"
 )
 
-func decodeFixture(t *testing.T, key string) (map[string][]string, *eq.Block) {
+func decodeFixture(t *testing.T, key alb.BlockKey) (map[alb.BlockKey][]string, *eq.Block) {
 	t.Helper()
 	data := record(key)
 	decode := eq.Decode
-	if key == eq.SystemKey {
+	if key == eq.SystemBlockKey {
 		decode = eq.DecodeSystem
 	}
 	block, err := decode(data)
@@ -31,14 +32,14 @@ func requireValue(t *testing.T, block *eq.Block, ch eq.Channel, p eq.Parameter, 
 	}
 }
 
-func record(key string) map[string][]string {
+func record(key alb.BlockKey) map[alb.BlockKey][]string {
 	a := strings.Fields("00 00 14 14 14 0E 01 14 17 01 14 14 14 14 14 14 14 14 14 14 14 14 fa")
 	b := slices.Clone(a)
 	b[len(b)-1] = "fb"
-	return map[string][]string{key: {"00", "fc"}, key + "_A": a, key + "_B": b, "unknown": {"ff"}}
+	return map[alb.BlockKey][]string{key: {"00", "fc"}, key + "_A": a, key + "_B": b, "unknown": {"ff"}}
 }
 
-func clone(record map[string][]string) map[string][]string {
+func clone(record map[alb.BlockKey][]string) map[alb.BlockKey][]string {
 	result := maps.Clone(record)
 	for k, v := range result {
 		result[k] = slices.Clone(v)

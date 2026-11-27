@@ -1,7 +1,9 @@
 // Package sendreturn reads and edits the send and return settings in an IR-200 patch.
 package sendreturn
 
-const PatchKey = "PATCH%SR"
+import "github.com/Dava96/bir-200-core/alb"
+
+const PatchBlockKey alb.BlockKey = "PATCH%SR"
 
 // Parameter is the offset of the first byte of a setting in PATCH%SR.
 type Parameter uint8

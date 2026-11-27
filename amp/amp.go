@@ -1,10 +1,14 @@
 // Package amp reads and edits the nine amplifier parameters in an IR-200 patch.
 package amp
 
-import "fmt"
+import (
+	"fmt"
 
-// PatchKey identifies the amplifier block in a userPatch record.
-const PatchKey = "PATCH%AMP"
+	"github.com/Dava96/bir-200-core/alb"
+)
+
+// PatchBlockKey identifies the amplifier block in a userPatch record.
+const PatchBlockKey alb.BlockKey = "PATCH%AMP"
 
 // Parameter is the byte offset of a setting in the amplifier block.
 type Parameter uint8
@@ -46,18 +50,18 @@ func (p Parameter) maximum() int {
 
 func (p Parameter) decode(raw byte) (int, error) {
 	if int(raw) > p.maximum() {
-		return 0, fmt.Errorf("%s[%d]: unsupported byte 0x%02X", PatchKey, p, raw)
+		return 0, fmt.Errorf("%s[%d]: unsupported byte 0x%02X", PatchBlockKey, p, raw)
 	}
 	return int(raw), nil
 }
 
 func (p Parameter) encode(value int) (byte, error) {
 	if p >= parameterCount {
-		return 0, fmt.Errorf("%s: invalid offset %d", PatchKey, p)
+		return 0, fmt.Errorf("%s: invalid offset %d", PatchBlockKey, p)
 	}
 	max := p.maximum()
 	if value < 0 || value > max {
-		return 0, fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchKey, p, value, max)
+		return 0, fmt.Errorf("%s[%d]: value %d outside 0..%d", PatchBlockKey, p, value, max)
 	}
 	return byte(value), nil
 }
