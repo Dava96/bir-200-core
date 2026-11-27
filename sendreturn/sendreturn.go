@@ -1,4 +1,4 @@
-// Package sendreturn reads and edits the send and return settings in an IR-200 patch.
+// Package sendreturn reads and edits the send and return settings in an IR-200 preset.
 package sendreturn
 
 import "github.com/Dava96/bir-200-core/alb"

@@ -15,7 +15,7 @@ type Block struct {
 	channels [2][parameterCount]byte
 }
 
-func Decode(record map[alb.BlockKey][]string) (Block, error) { return decode(record, PatchKey) }
+func Decode(record map[alb.BlockKey][]string) (Block, error) { return decode(record, PresetKey) }
 func DecodeSystem(record map[alb.BlockKey][]string) (Block, error) {
 	return decode(record, SystemKey)
 }
@@ -37,7 +37,7 @@ func decode(record map[alb.BlockKey][]string, key alb.BlockKey) (Block, error) {
 	return b, nil
 }
 
-func (b *Block) Encode(record map[alb.BlockKey][]string) error { return b.write(record, PatchKey) }
+func (b *Block) Encode(record map[alb.BlockKey][]string) error { return b.write(record, PresetKey) }
 func (b *Block) EncodeSystem(record map[alb.BlockKey][]string) error {
 	return b.write(record, SystemKey)
 }

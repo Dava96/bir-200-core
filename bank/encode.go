@@ -17,9 +17,9 @@ func reserve(record EncodedBlocks, key alb.BlockKey, size int) {
 }
 
 // Record returns an independent record for the userPatch array in an .alb file.
-func (p *Patch) Record() (EncodedBlocks, error) {
+func (p *Preset) Record() (EncodedBlocks, error) {
 	if p.preservedBlocks == nil {
-		return nil, fmt.Errorf("patch has no source record")
+		return nil, fmt.Errorf("preset has no source record")
 	}
 	out := make(EncodedBlocks, len(p.preservedBlocks)+5)
 	for k, v := range p.preservedBlocks {
@@ -29,8 +29,8 @@ func (p *Patch) Record() (EncodedBlocks, error) {
 	if err := p.amplifier.Encode(out[amp.Key]); err != nil {
 		return nil, err
 	}
-	reserve(out, eq.PatchKey, 1)
-	for _, key := range []alb.BlockKey{eq.PatchKey + "_A", eq.PatchKey + "_B"} {
+	reserve(out, eq.PresetKey, 1)
+	for _, key := range []alb.BlockKey{eq.PresetKey + "_A", eq.PresetKey + "_B"} {
 		reserve(out, key, eq.ChannelSize)
 	}
 	if err := p.equalizer.Encode(out); err != nil {

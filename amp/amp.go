@@ -1,4 +1,4 @@
-// Package amp reads and edits the nine amplifier parameters in an IR-200 patch.
+// Package amp reads and edits the nine amplifier parameters in an IR-200 preset.
 package amp
 
 import (

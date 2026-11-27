@@ -7,7 +7,7 @@ import (
 )
 
 func TestFrequencyValues(t *testing.T) {
-	_, block := decodeFixture(t, eq.PatchKey)
+	_, block := decodeFixture(t, eq.PresetKey)
 	for _, band := range []eq.MidBand{eq.LowMid, eq.HighMid} {
 		for _, hz := range eq.Frequencies() {
 			if err := block.SetFrequency(eq.B, band, hz); err != nil {

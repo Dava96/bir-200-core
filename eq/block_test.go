@@ -24,7 +24,7 @@ func TestOffsetsAndUnits(t *testing.T) {
 		{eq.Band250Hz, 7, "1B"}, {eq.Band500Hz, 8, "1C"}, {eq.Band1kHz, 9, "1D"},
 		{eq.Band2kHz, 10, "1E"}, {eq.Band4kHz, 11, "1F"}, {eq.Band8kHz, 12, "20"}, {eq.Band16kHz, 13, "21"},
 	}
-	for _, key := range []alb.BlockKey{eq.PatchKey, eq.SystemKey} {
+	for _, key := range []alb.BlockKey{eq.PresetKey, eq.SystemKey} {
 		data, block := decodeFixture(t, key)
 		encode := block.Encode
 		if key == eq.SystemKey {
@@ -48,7 +48,7 @@ func TestOffsetsAndUnits(t *testing.T) {
 }
 
 func TestLinkTransitions(t *testing.T) {
-	const key = eq.PatchKey
+	const key = eq.PresetKey
 	data := record(key)
 	data[key+"_A"][1] = "FE"
 	block, err := eq.Decode(data)
@@ -91,7 +91,7 @@ func TestLinkTransitions(t *testing.T) {
 }
 
 func TestInvalidEditsAreAtomic(t *testing.T) {
-	const key = eq.PatchKey
+	const key = eq.PresetKey
 	data, block := decodeFixture(t, key)
 	before := *block
 	for _, c := range []struct {
@@ -122,7 +122,7 @@ func TestInvalidEditsAreAtomic(t *testing.T) {
 }
 
 func TestEncodeValidatesAllLengthsBeforeWriting(t *testing.T) {
-	for _, key := range []alb.BlockKey{eq.PatchKey, eq.SystemKey} {
+	for _, key := range []alb.BlockKey{eq.PresetKey, eq.SystemKey} {
 		_, block := decodeFixture(t, key)
 		encode := block.Encode
 		if key == eq.SystemKey {

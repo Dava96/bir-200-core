@@ -13,14 +13,14 @@ type HexString = string
 // EncodedBlocks maps block keys to their hexadecimal strings.
 type EncodedBlocks map[alb.BlockKey][]HexString
 
-// Patch owns one userPatch record. Use DecodePatch to load it.
-type Patch struct {
+// Preset owns one userPatch record. Use DecodePreset to load it.
+type Preset struct {
 	amplifier       amp.Block
 	equalizer       eq.Block
 	effectsLoop     sendreturn.Block
 	preservedBlocks EncodedBlocks
 }
 
-func (p *Patch) Amp() *amp.Block               { return &p.amplifier }
-func (p *Patch) EQ() *eq.Block                 { return &p.equalizer }
-func (p *Patch) SendReturn() *sendreturn.Block { return &p.effectsLoop }
+func (p *Preset) Amp() *amp.Block               { return &p.amplifier }
+func (p *Preset) EQ() *eq.Block                 { return &p.equalizer }
+func (p *Preset) SendReturn() *sendreturn.Block { return &p.effectsLoop }

@@ -11,28 +11,28 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-// DecodePatch reads a patch independently of the source record.
+// DecodePreset reads a preset independently of the source record.
 // It returns an error if a known field contains malformed hexadecimal text.
-func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
+func DecodePreset(blocks EncodedBlocks) (*Preset, error) {
 	unprocessedBlocks := maps.Clone(blocks)
-	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
-	if err := patch.decodeAmplifier(unprocessedBlocks); err != nil {
+	preset := &Preset{preservedBlocks: make(EncodedBlocks)}
+	if err := preset.decodeAmplifier(unprocessedBlocks); err != nil {
 		return nil, err
 	}
-	if err := patch.decodeEqualizer(unprocessedBlocks); err != nil {
+	if err := preset.decodeEqualizer(unprocessedBlocks); err != nil {
 		return nil, err
 	}
-	if err := patch.decodeEffectsLoop(unprocessedBlocks); err != nil {
+	if err := preset.decodeEffectsLoop(unprocessedBlocks); err != nil {
 		return nil, err
 	}
 
 	for blockKey, hexStrings := range unprocessedBlocks {
-		patch.preservedBlocks[blockKey] = slices.Clone(hexStrings)
+		preset.preservedBlocks[blockKey] = slices.Clone(hexStrings)
 	}
-	return patch, nil
+	return preset, nil
 }
 
-func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
+func (p *Preset) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
 	block, err := amp.Decode(unprocessedBlocks[amp.Key])
 	if err != nil {
 		return err
@@ -42,19 +42,19 @@ func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
 	return nil
 }
 
-func (p *Patch) decodeEqualizer(unprocessedBlocks EncodedBlocks) error {
+func (p *Preset) decodeEqualizer(unprocessedBlocks EncodedBlocks) error {
 	block, err := eq.Decode(unprocessedBlocks)
 	if err != nil {
 		return err
 	}
-	p.takeBlock(unprocessedBlocks, eq.PatchKey, 1)
-	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_A", eq.ChannelSize)
-	p.takeBlock(unprocessedBlocks, eq.PatchKey+"_B", eq.ChannelSize)
+	p.takeBlock(unprocessedBlocks, eq.PresetKey, 1)
+	p.takeBlock(unprocessedBlocks, eq.PresetKey+"_A", eq.ChannelSize)
+	p.takeBlock(unprocessedBlocks, eq.PresetKey+"_B", eq.ChannelSize)
 	p.equalizer = block
 	return nil
 }
 
-func (p *Patch) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
+func (p *Preset) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
 	block, err := sendreturn.Decode(unprocessedBlocks[sendreturn.Key])
 	if err != nil {
 		return err
@@ -66,7 +66,7 @@ func (p *Patch) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
 
 // takeBlock removes a known key from the working map. It keeps a private copy
 // if the block contains lowercase digits or extra fields.
-func (p *Patch) takeBlock(unprocessedBlocks EncodedBlocks, key alb.BlockKey, size int) {
+func (p *Preset) takeBlock(unprocessedBlocks EncodedBlocks, key alb.BlockKey, size int) {
 	hexStrings, ok := unprocessedBlocks[key]
 	if !ok {
 		return

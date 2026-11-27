@@ -6,10 +6,10 @@ import (
 	"github.com/Dava96/bir-200-core/alb"
 )
 
-// PatchKey and SystemKey identify the memory EQ block and the system EQ block.
+// PresetKey and SystemKey identify the preset EQ block and the system EQ block.
 // The key for each channel ends in _A or _B.
 const (
-	PatchKey  alb.BlockKey = "PATCH%EQ"
+	PresetKey  alb.BlockKey = "PATCH%EQ"
 	SystemKey alb.BlockKey = "SYSTEM%EQ"
 )
 
