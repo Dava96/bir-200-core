@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Dava96/bir-200-core/ambience"
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
@@ -16,6 +17,9 @@ func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 	unprocessedBlocks := maps.Clone(blocks)
 	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
 	if err := patch.decodeAmplifier(unprocessedBlocks); err != nil {
+		return nil, err
+	}
+	if err := patch.decodeAmbience(unprocessedBlocks); err != nil {
 		return nil, err
 	}
 	if err := patch.decodeNoiseSuppressor(unprocessedBlocks); err != nil {
@@ -44,6 +48,16 @@ func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
 	}
 	p.takeBlock(unprocessedBlocks, amp.Key, amp.BlockSize)
 	p.amplifier = block
+	return nil
+}
+
+func (p *Patch) decodeAmbience(unprocessedBlocks EncodedBlocks) error {
+	block, err := ambience.Decode(unprocessedBlocks[ambience.Key])
+	if err != nil {
+		return err
+	}
+	p.takeBlock(unprocessedBlocks, ambience.Key, ambience.BlockSize)
+	p.ambience = block
 	return nil
 }
 

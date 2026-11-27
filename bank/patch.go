@@ -1,6 +1,7 @@
 package bank
 
 import (
+	"github.com/Dava96/bir-200-core/ambience"
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
@@ -11,6 +12,7 @@ import (
 type EncodedBlocks map[string][]string
 
 type Patch struct {
+	ambience        ambience.Block
 	cabinet         cabinet.Block
 	amplifier       amp.Block
 	noiseSuppressor noisesuppressor.Block
@@ -19,6 +21,7 @@ type Patch struct {
 	preservedBlocks EncodedBlocks
 }
 
+func (p *Patch) Ambience() *ambience.Block     { return &p.ambience }
 func (p *Patch) Cabinet() *cabinet.Block       { return &p.cabinet }
 func (p *Patch) Amp() *amp.Block               { return &p.amplifier }
 func (p *Patch) EQ() *eq.Block                 { return &p.equalizer }
