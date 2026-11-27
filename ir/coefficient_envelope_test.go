@@ -1,4 +1,4 @@
-package ir
+package ImpulseResponse
 
 import (
 	"bytes"
@@ -52,7 +52,7 @@ func TestImportAndReadCoefficientWords(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err = s.Coefficients(); err == nil {
-			t.Fatal("accepted corrupt IR coefficients")
+			t.Fatal("accepted corrupt impulse response coefficients")
 		}
 	}
 }

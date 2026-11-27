@@ -1,4 +1,4 @@
-package ir
+package ImpulseResponse
 
 import (
 	"encoding/json"
@@ -6,11 +6,13 @@ import (
 	"path"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/Dava96/bir-200-core/ir/wav"
 )
 
 func NewSlotFromCoefficients(name, filename string, coefficients []byte) (Slot, error) {
 	if filename == "" {
-		return nil, fmt.Errorf("a populated IR slot requires a filename")
+		return nil, fmt.Errorf("a populated impulse response slot requires a filename")
 	}
 	s := make(Slot)
 	if err := s.writeName(make([]string, NameSize), name); err != nil {
@@ -34,7 +36,7 @@ func NewSlotFromWAV(filename string, data []byte, channel int) (Slot, error) {
 	if filename == "" || filename == "." || filename == "/" || !utf8.ValidString(filename) {
 		return nil, fmt.Errorf("invalid WAV filename")
 	}
-	w, err := parseWAV(data)
+	w, err := wav.Parse(data)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +51,7 @@ func NewSlotFromWAV(filename string, data []byte, channel int) (Slot, error) {
 		}
 	}
 	name := string(runes)
-	if w.channels == stereoChannels {
+	if w.Stereo() {
 		switch channel {
 		case 0:
 			name = "[L]" + name
@@ -61,9 +63,11 @@ func NewSlotFromWAV(filename string, data []byte, channel int) (Slot, error) {
 		_, n := utf8.DecodeLastRuneInString(filename)
 		filename = filename[:len(filename)-n]
 	}
-	coefficients, err := w.convert(channel)
+	coefficients, err := w.Convert(channel)
 	if err != nil {
 		return nil, err
 	}
 	return NewSlotFromCoefficients(name, filename, coefficients)
 }
+
+func ConvertWAV(data []byte, channel int) ([]byte, error) { return wav.Convert(data, channel) }

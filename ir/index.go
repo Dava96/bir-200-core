@@ -1,4 +1,4 @@
-package ir
+package ImpulseResponse
 
 import (
 	"fmt"
@@ -19,19 +19,19 @@ func (t IndexTable) Order() (Order, error) {
 	}
 	for _, v := range order {
 		if v >= SlotCount {
-			return Order{}, fmt.Errorf("invalid IR index %d", v)
+			return Order{}, fmt.Errorf("invalid impulse response index %d", v)
 		}
 	}
 	return order, nil
 }
 func (t IndexTable) SetOrder(order Order) error {
 	if len(t[IndexKey]) < SlotCount {
-		return fmt.Errorf("incomplete IR index table")
+		return fmt.Errorf("incomplete impulse response index table")
 	}
 	var seen [SlotCount]bool
 	for _, v := range order {
 		if v >= SlotCount || seen[v] {
-			return fmt.Errorf("invalid permutation at IR index %d", v)
+			return fmt.Errorf("invalid permutation at impulse response index %d", v)
 		}
 		seen[v] = true
 	}

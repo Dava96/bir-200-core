@@ -33,7 +33,7 @@ encoded, err := file.Encode()
 
 The importer accepts mono and stereo RIFF/WAVE at 44.1, 48 and 96 kHz with 8-, 16-, 24- or 32-bit integer PCM, or 32-bit IEEE float samples. The first channel determines the onset for both channels. Up to 500 ms after that onset contributes to the cabinet model. A silent file or a clip too short to measure the normalization band returns an error. The display name uses up to 16 characters of the filename stem, with non-ASCII characters replaced by `?`. Stereo selections add `[L]` or `[R]`. The original filename field holds up to 127 UTF-8 bytes on import.
 
-`ir.ConvertWAV` returns the native little-endian coefficient words for one channel. `Slot.Coefficients()` returns the same representation from an existing encrypted backup entry.
+`ImpulseResponse.ConvertWAV` returns the native little-endian coefficient words for one channel. `Slot.Coefficients()` returns the same representation from an existing encrypted backup entry.
 
 ## Scope
 

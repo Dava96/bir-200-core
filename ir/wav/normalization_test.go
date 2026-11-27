@@ -1,11 +1,11 @@
-package ir
+package wav
 
 import (
 	"math"
 	"testing"
 )
 
-func TestIRNormalization(t *testing.T) {
+func TestImpulseResponseNormalization(t *testing.T) {
 	const size = 16384
 	const firstBin = 34
 	const endBin = 51
@@ -20,7 +20,7 @@ func TestIRNormalization(t *testing.T) {
 		magnitude += math.Hypot(0.25-0.5*math.Cos(phase), 0.5*math.Sin(phase))
 	}
 	scale := (endBin - firstBin) / magnitude
-	if err := normalizeIR(samples); err != nil {
+	if err := normalizeImpulseResponse(samples); err != nil {
 		t.Fatal(err)
 	}
 	for i, got := range samples {
@@ -37,9 +37,9 @@ func TestIRNormalization(t *testing.T) {
 	}
 }
 
-func TestIRNormalizationUndefined(t *testing.T) {
+func TestImpulseResponseNormalizationUndefined(t *testing.T) {
 	for _, samples := range [][]float64{nil, {1}, make([]float64, 64), {math.NaN(), 1, 1, 1, 1, 1, 1, 1}} {
-		if err := normalizeIR(samples); err == nil {
+		if err := normalizeImpulseResponse(samples); err == nil {
 			t.Errorf("expected an error for %d samples", len(samples))
 		}
 	}
