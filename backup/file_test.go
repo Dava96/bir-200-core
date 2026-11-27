@@ -177,3 +177,23 @@ func TestLegacySectionsAndUnknownData(t *testing.T) {
 		t.Fatalf("unexpected file after edit: %s", encoded)
 	}
 }
+
+func TestDecodeLegacyJSONValues(t *testing.T) {
+	input := []byte("{\"device\":\"first\",\"device\":\"IR-\xff\",\"system\":{\"x\":[\"01\"],\"x\":[\"02\"]},\"formatRev\":\"0000\",\"userPatch\":[],\"irData\":[null]}")
+	f, err := Decode(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Device != "IR-\uFFFD" || !reflect.DeepEqual(f.System["x"], []string{"02"}) || len(f.ImpulseResponseData) != 1 || f.ImpulseResponseData[0] != nil {
+		t.Fatalf("legacy values changed: %+v", f)
+	}
+}
+
+func TestFailedDecodePreservesReceiver(t *testing.T) {
+	f := File{Device: "IR-200"}
+	for _, input := range []string{`{"device":"changed","userPatch":[],`, `{"device":"changed","system":{},"userPatch":7,"formatRev":"0000"}`} {
+		if err := f.UnmarshalJSON([]byte(input)); err == nil || !reflect.DeepEqual(f, File{Device: "IR-200"}) {
+			t.Fatal("failed decode changed the file", err)
+		}
+	}
+}
