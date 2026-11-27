@@ -1,0 +1,27 @@
+extends: existence
+message: 'Indent code examples in Go doc comments.'
+level: error
+scope: comment.go
+raw:
+  - '(?m)^(`{3,}|~{3,})[ \t]*(?:[[:alpha:]][\w+-]*)?[ \t]*(?=\r?\n[\s\S]*?^\1[ \t]*\r?$)'
+tests:
+  - name: rejects a fenced example
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      //
+      // ```go
+      // file, err := Decode(data)
+      // ```
+      package backup
+    contains: GoDoc.CodeBlocks
+  - name: allows an indented Go doc example
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      //
+      //	file, err := Decode(data)
+      //
+      // See [Decode] for the accepted input.
+      package backup
+    absent: GoDoc.CodeBlocks

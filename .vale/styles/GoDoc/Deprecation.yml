@@ -3,7 +3,7 @@ message: 'Start a deprecation paragraph with "Deprecated: " followed by an expla
 level: error
 scope: comment.go
 raw:
-  - '(?im)^(?!(?-i:Deprecated: )[ \t]*\S)deprecated(?:[ \t]*:|[ \t]+[-–—])'
+  - '(?im)^(?!(?-i:Deprecated: )[ \t]*\S)deprecated(?:[ \t]*:|[ \t]+[-–—])|(?m)(?<=\S\r?\n)Deprecated:'
 tests:
   - name: rejects a lowercase marker
     format: go
@@ -30,5 +30,23 @@ tests:
       // OldDecode reads an IR-200 backup.
       //
       // Deprecated: Use [Decode].
+      func OldDecode() {}
+    absent: GoDoc.Deprecation
+  - name: rejects a deprecation marker in the middle of a paragraph
+    format: go
+    input: |
+      package backup
+      // OldDecode reads an IR-200 backup.
+      // Deprecated: Use [Decode].
+      func OldDecode() {}
+    contains: GoDoc.Deprecation
+  - name: allows the reason to wrap onto a second line
+    format: go
+    input: |
+      package backup
+      // OldDecode reads a legacy backup format.
+      //
+      // Deprecated: Support for this file revision will be removed
+      // when the legacy loader is retired.
       func OldDecode() {}
     absent: GoDoc.Deprecation

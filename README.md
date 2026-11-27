@@ -52,7 +52,7 @@ Document new public APIs with a doc comment immediately above the declaration. O
 
 Describe what callers can rely on. Use direct verbs such as “reads”, “returns”, and “reports whether”. Refer to parameters by name in sentences. Explain meaningful bounds, errors, mutation, ownership, and zero-value or nil behavior where applicable. For examples, see how [io.Copy](https://pkg.go.dev/io#Copy) distinguishes success from EOF and how [bytes.Clone](https://pkg.go.dev/bytes#Clone) describes a nil input.
 
-Use blank comment lines between paragraphs, `# Heading` for a section heading, and indentation for code examples. Use `[File.Encode]` for a Go symbol and `[format guide]: URL` to define an external link on a separate line. Start a deprecation paragraph with `Deprecated: ` and explain the reason or give the replacement when one exists. See [io/fs](https://pkg.go.dev/io/fs) for package sections and [crypto/rc4](https://pkg.go.dev/crypto/rc4#Reset) for a deprecation notice.
+Use blank comment lines between paragraphs and on either side of a `# Heading`. Indent code examples. Use `[File.Encode]` for a Go symbol and `[format guide]: URL` to define an external link on a separate line. Start a deprecation paragraph with `Deprecated: ` and explain the reason or give the replacement when one exists. See [io/fs](https://pkg.go.dev/io/fs#hdr-Path_Names) for package sections and [crypto/rc4](https://pkg.go.dev/crypto/rc4#Cipher.Reset) for a deprecation notice.
 
 Automatic documentation checks are paused for the baseline. For the later comparison, run Go CI manually with `check_documentation` selected, or install [Vale 3.29.0](https://github.com/vale-cli/vale/releases/tag/v3.29.0) and run the checks locally from the repository root.
 
@@ -63,4 +63,4 @@ vale --no-global test --coverage .vale/styles/GoDoc
 golangci-lint run --enable revive ./...
 ```
 
-[Vale’s GoDoc rules](.vale/styles/GoDoc) cover heading markers, inline Markdown links to URLs, deprecation markers, and tags such as `@param`. The Go linter’s `revive` rules cover the opening names of documented declarations and packages when enabled.
+[Vale’s GoDoc rules](.vale/styles/GoDoc) check package-synopsis punctuation, heading markers and spacing for capitalized headings, fenced code blocks, inline Markdown links to URLs, deprecation paragraphs, and tags such as `@param`. The Go linter’s `revive` rules check the opening names of documented declarations and packages when enabled. Review comments for accurate caller-facing behavior such as ownership, timing, and partial failures.

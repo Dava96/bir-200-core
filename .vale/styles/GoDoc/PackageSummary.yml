@@ -1,0 +1,29 @@
+extends: existence
+message: 'Write a complete opening sentence for the package synopsis.'
+level: error
+scope: comment.go
+raw:
+  # Check the first paragraph, since Go takes the synopsis from it.
+  - '\APackage [a-z][a-z0-9_]*\b(?!(?:[^\r\n]|\r?\n(?=[ \t]*\S))*?[.!?](?=\s|$))[ \t]+\S[^\r\n]*'
+tests:
+  - name: rejects a synopsis with no sentence ending
+    format: go
+    input: |
+      // Package backup reads IR-200 backups
+      //
+      // Backups use JSON.
+      package backup
+    contains: GoDoc.PackageSummary
+  - name: allows a wrapped package synopsis
+    format: go
+    input: |
+      // Package backup reads IR-200 backups,
+      // including older exports from IR Loader.
+      package backup
+    absent: GoDoc.PackageSummary
+  - name: ignores periods inside qualified identifiers
+    format: go
+    input: |
+      // Package backup defines backup.File
+      package backup
+    contains: GoDoc.PackageSummary
