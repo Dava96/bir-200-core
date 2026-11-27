@@ -10,21 +10,34 @@ import (
 )
 
 const (
-	impulseResponseReadChunk   = 120
+	impulseResponseReadChunk   = 240
+	impulseResponseReadWindow  = 8
 	impulseResponseWriteChunk  = 240
 	impulseResponsePacketDelay = 8 * time.Millisecond
 )
 
 func (s *Session) readImpulseResponseSection(ctx context.Context, slot int, section impulseResponseSection) error {
-	for i := 0; i < len(section.data); i += impulseResponseReadChunk {
-		end := min(i+impulseResponseReadChunk, len(section.data))
-		data, err := s.read(ctx, impulseResponseAddress(slot, section.offset+i), end-i)
-		if err != nil {
+	window := impulseResponseReadChunk
+	if section.offset == impulseResponseCoefficientOffset {
+		window *= impulseResponseReadWindow
+	}
+	for offset := 0; offset < len(section.data); offset += window {
+		batch := section.data[offset:min(offset+window, len(section.data))]
+		if err := s.readImpulseResponseBatch(ctx, slot, section.offset+offset, batch); err != nil {
 			return fmt.Errorf("read IR slot %d: %w", slot, err)
 		}
-		copy(section.data[i:end], data)
 	}
 	return nil
+}
+
+func (s *Session) readImpulseResponseBatch(ctx context.Context, slot, offset int, data []byte) error {
+	var requests [impulseResponseReadWindow]readRequest
+	count := 0
+	for pos := 0; pos < len(data); pos += impulseResponseReadChunk {
+		requests[count] = readRequest{impulseResponseAddress(slot, offset+pos), data[pos:min(pos+impulseResponseReadChunk, len(data))]}
+		count++
+	}
+	return s.readBatch(ctx, requests[:count])
 }
 
 func (s *Session) readImpulseResponse(ctx context.Context, slot int) (impulseResponseRecord, error) {
@@ -86,16 +99,12 @@ func (s *Session) writeImpulseResponseSection(ctx context.Context, slot int, sec
 }
 
 func (s *Session) verifyImpulseResponseSection(ctx context.Context, slot int, section impulseResponseSection) error {
-	for i := 0; i < len(section.data); i += impulseResponseReadChunk {
-		end := min(i+impulseResponseReadChunk, len(section.data))
-		a := impulseResponseAddress(slot, section.offset+i)
-		got, err := s.read(ctx, a, end-i)
-		if err != nil {
-			return fmt.Errorf("verify IR slot %d: %w", slot, err)
-		}
-		if !bytes.Equal(got, section.data[i:end]) {
-			return fmt.Errorf("IR slot %d readback differs at % X", slot, a)
-		}
+	got := make([]byte, len(section.data))
+	if err := s.readImpulseResponseSection(ctx, slot, impulseResponseSection{section.offset, got}); err != nil {
+		return fmt.Errorf("verify IR slot %d: %w", slot, err)
+	}
+	if !bytes.Equal(got, section.data) {
+		return fmt.Errorf("IR slot %d readback differs at section % X", slot, impulseResponseAddress(slot, section.offset))
 	}
 	return nil
 }

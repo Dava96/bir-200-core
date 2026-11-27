@@ -21,13 +21,7 @@ const (
 )
 
 func impulseResponseAddress(slot, offset int) address {
-	n := impulseResponseBase + (slot-1)*impulseResponseSlotStride + offset
-	var a address
-	for i := len(a) - 1; i >= 0; i-- {
-		a[i] = byte(n & midiMask)
-		n >>= midiDigitBits
-	}
-	return a
+	return midiAddress(impulseResponseBase + (slot-1)*impulseResponseSlotStride + offset)
 }
 
 func (s *Session) ImportWAV(ctx context.Context, slot int, filename string, data []byte, channel int) error {
