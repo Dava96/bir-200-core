@@ -54,7 +54,7 @@ func (p *fakeOut) Send(msg []byte) error {
 	}
 	value := p.data[a]
 	if value == nil {
-		value = make([]byte, int(msg[16]))
+		value = make([]byte, int(msg[15])<<midiDigitBits|int(msg[16]))
 	}
 	reply := frame(setData, a, value)
 	if p.bad {

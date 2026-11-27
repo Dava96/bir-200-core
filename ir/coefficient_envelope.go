@@ -28,7 +28,15 @@ func encryptCoefficients(words []byte) (string, error) {
 		return "", fmt.Errorf("impulse response coefficients: need %d bytes, got %d", coefficientBinarySize, len(words))
 	}
 
-	payload := paddedCoefficientNibbles(words)
+	payload := make([]byte, WireCoefficientSize+coefficientPadding)
+	encodeCoefficientNibbles(payload, words)
+	return encryptCoefficientPayload(payload)
+}
+
+func encryptCoefficientPayload(payload []byte) (string, error) {
+	for i := WireCoefficientSize; i < len(payload); i++ {
+		payload[i] = coefficientPadding
+	}
 	block, err := aes.NewCipher([]byte(coefficientKey))
 	if err != nil {
 		return "", err
@@ -80,15 +88,6 @@ func wireCoefficients(words []byte) ([]byte, error) {
 	payload := make([]byte, WireCoefficientSize)
 	encodeCoefficientNibbles(payload, words)
 	return payload, nil
-}
-
-func paddedCoefficientNibbles(words []byte) []byte {
-	payload := make([]byte, WireCoefficientSize+coefficientPadding)
-	encodeCoefficientNibbles(payload, words)
-	for i := WireCoefficientSize; i < len(payload); i++ {
-		payload[i] = coefficientPadding
-	}
-	return payload
 }
 
 func encodeCoefficientNibbles(payload, words []byte) {
