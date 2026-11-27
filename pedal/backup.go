@@ -14,6 +14,8 @@ import (
 )
 
 const (
+	backupDevice   = "IR-200"
+	backupRevision = "0000"
 	systemPage     = 0x10
 	favoritesPage  = 0x40
 	programMapPage = 0x50
@@ -49,7 +51,7 @@ func (s *Session) ReadBackup(ctx context.Context) (*backup.File, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	f := &backup.File{
-		Device: "IR-200", FormatRevision: "0000",
+		Device: backupDevice, FormatRevision: backupRevision,
 		System:               make(system.Settings),
 		MIDI:                 make(midi.ProgramMap),
 		CabinetFavorites:     make(cabinet.Favorites),
@@ -96,7 +98,7 @@ func (s *Session) readUserIRSlots(ctx context.Context, slots []ImpulseResponse.S
 
 func (s *Session) readSystemBlocks(ctx context.Context, settings system.Settings) error {
 	for i, b := range systemBlocks {
-		addr := address{systemPage, byte(i / pagesPerBank), byte(i % pagesPerBank * pageStep), 0}
+		addr := systemBlockAddress(i)
 		if err := s.readBackupBlock(ctx, addr, settings, b.key, b.size); err != nil {
 			return err
 		}
@@ -105,17 +107,7 @@ func (s *Session) readSystemBlocks(ctx context.Context, settings system.Settings
 }
 
 func (s *Session) readSetupAndBackupTables(ctx context.Context, f *backup.File) error {
-	for _, b := range []struct {
-		page byte
-		dst  map[string][]string
-		key  string
-		size int
-	}{
-		{0, f.System, "SETUP%COM", selectionSize},
-		{favoritesPage, f.CabinetFavorites, cabinet.FavoritesKey, cabinet.FavoriteCount},
-		{programMapPage, f.MIDI, midi.ProgramMapKey, midi.LastProgram * hexbyte.PairWidth},
-		{irIndexPage, f.ImpulseResponseIndex, ImpulseResponse.IndexKey, ImpulseResponse.SlotCount},
-	} {
+	for _, b := range backupTables(f) {
 		if err := s.readBackupBlock(ctx, address{b.page}, b.dst, b.key, b.size); err != nil {
 			return err
 		}
@@ -176,4 +168,24 @@ func (s *Session) readSlotNameAndCoefficients(ctx context.Context, slot int, r *
 		}
 	}
 	return nil
+}
+
+type backupTable struct {
+	page byte
+	dst  map[string][]string
+	key  string
+	size int
+}
+
+func backupTables(f *backup.File) []backupTable {
+	return []backupTable{
+		{0, f.System, "SETUP%COM", selectionSize},
+		{favoritesPage, f.CabinetFavorites, cabinet.FavoritesKey, cabinet.FavoriteCount},
+		{programMapPage, f.MIDI, midi.ProgramMapKey, midi.LastProgram * hexbyte.PairWidth},
+		{irIndexPage, f.ImpulseResponseIndex, ImpulseResponse.IndexKey, ImpulseResponse.SlotCount},
+	}
+}
+
+func systemBlockAddress(i int) address {
+	return address{systemPage, byte(i / pagesPerBank), byte(i % pagesPerBank * pageStep), 0}
 }

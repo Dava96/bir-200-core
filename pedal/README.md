@@ -79,3 +79,11 @@ Recovery snapshots live in the error object in application memory. Keep a backup
 Call `file, err := session.ReadBackup(ctx)` on an open session. On success, `file.Encode()` returns the complete IR-200 `.alb` for saving to disk. The read includes all 128 stored memories, system settings and selected memory, MIDI program map, cabinet favorites, IR order and all 128 user IR slots. Empty slots encode as JSON `null`.
 
 Keep the pedal settings and stored memories stable during the read. The pedal serves the backup in multiple requests. Unsaved edits in the current edit buffer are available separately through `ReadLive`. Cancellation or a failed read returns an error and no file.
+
+## Restore a complete backup
+
+Open the source file with `backup.Decode(data)`, then call `session.RestoreBackup(ctx, file)`. The operation checks the revision, block layout and IR payloads before writing. Use a complete revision 0000 IR-200 backup. The pedal must already use the USB mode recorded in the file. Change that mode on the panel with USB disconnected if the modes differ.
+
+Restore compares the file with the pedal, writes differing user IR slots and stored patch or settings blocks, and applies selected memory last. It then reads every file-backed block again, including the names, filename padding and coefficients of populated slots. Success means the readback matched the file's decoded device bytes. A null IR slot restores as empty. The file contains no underlying sample data for an empty slot.
+
+Save any unsaved edits you want to keep before restoring and leave the front panel alone during transfer. An interruption can leave a partial restore. Reconnect and retry with the same file to complete it. Keep a separate backup of the previous state if you want to return to it.

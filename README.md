@@ -2,7 +2,7 @@
 
 Shared Go library for the [BIR-200 desktop editor](https://github.com/Dava96/bir-200) and future patch-sharing API.
 
-Use the [pedal package](pedal/README.md) to read the current sound, audition patch edits over USB MIDI, and save a patch into memory 1–128.
+Use the [pedal package](pedal/README.md) to audition live edits, save patches and back up or restore a complete IR-200 over USB MIDI.
 
 ## Backup editing
 
