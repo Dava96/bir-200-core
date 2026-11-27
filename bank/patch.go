@@ -23,5 +23,4 @@ func (p *Patch) Amp() *amp.Block               { return &p.amplifier }
 func (p *Patch) EQ() *eq.Block                 { return &p.equalizer }
 func (p *Patch) SendReturn() *sendreturn.Block { return &p.effectsLoop }
 
-// NoiseSuppressor returns the noise suppressor for this patch.
 func (p *Patch) NoiseSuppressor() *noisesuppressor.Block { return &p.noiseSuppressor }
