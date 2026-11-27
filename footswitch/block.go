@@ -6,31 +6,12 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
-type Switch uint8
-
 const (
-	Down Switch = iota
-	Up
-	CTL1
-	CTL2
-	SwitchCount
+	OnboardDownKey  = "PATCH%CTRL_FSW_DOWN"
+	OnboardUpKey    = "PATCH%CTRL_FSW_UP"
+	ExternalCTL1Key = "PATCH%CTRL_CTL1"
+	ExternalCTL2Key = "PATCH%CTRL_CTL2"
 )
-
-const (
-	KeyDown = "PATCH%CTRL_FSW_DOWN"
-	KeyUp   = "PATCH%CTRL_FSW_UP"
-	KeyCTL1 = "PATCH%CTRL_CTL1"
-	KeyCTL2 = "PATCH%CTRL_CTL2"
-)
-
-var keys = [SwitchCount]string{Down: KeyDown, Up: KeyUp, CTL1: KeyCTL1, CTL2: KeyCTL2}
-
-func (s Switch) Key() (string, error) {
-	if s >= SwitchCount {
-		return "", fmt.Errorf("invalid footswitch %d", s)
-	}
-	return keys[s], nil
-}
 
 const (
 	functionOffset = iota
@@ -85,11 +66,7 @@ const (
 
 type Block struct{ data [BlockSize]byte }
 
-func Decode(s Switch, src []string) (Block, error) {
-	key, err := s.Key()
-	if err != nil {
-		return Block{}, err
-	}
+func Decode(key string, src []string) (Block, error) {
 	var b Block
 	if err := hexbyte.Read(key, src, b.data[:]); err != nil {
 		return Block{}, err

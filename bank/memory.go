@@ -62,11 +62,18 @@ func (p *Patch) SetInputSetting(value int) error {
 	return nil
 }
 
-func (p *Patch) Footswitch(s footswitch.Switch) (*footswitch.Block, error) {
-	if s >= footswitch.SwitchCount {
-		return nil, fmt.Errorf("invalid footswitch %d", s)
+type switchAssignment struct {
+	key   string
+	block *footswitch.Block
+}
+
+func (p *Patch) switchAssignments() [4]switchAssignment {
+	return [...]switchAssignment{
+		{footswitch.OnboardDownKey, p.OnboardDown()},
+		{footswitch.OnboardUpKey, p.OnboardUp()},
+		{footswitch.ExternalCTL1Key, p.ExternalCTL1()},
+		{footswitch.ExternalCTL2Key, p.ExternalCTL2()},
 	}
-	return &p.switches[s], nil
 }
 
 func (p *Patch) decodeMemory(record EncodedBlocks) error {
@@ -78,14 +85,13 @@ func (p *Patch) decodeMemory(record EncodedBlocks) error {
 	}
 	p.takeBlock(record, NameKey, len(p.name))
 	p.takeBlock(record, InputKey, len(p.input))
-	for s := range p.switches {
-		id := footswitch.Switch(s)
-		key, _ := id.Key()
-		block, err := footswitch.Decode(id, record[key])
+	for _, assignment := range p.switchAssignments() {
+		key := assignment.key
+		block, err := footswitch.Decode(key, record[key])
 		if err != nil {
 			return err
 		}
-		p.switches[s] = block
+		*assignment.block = block
 		p.takeBlock(record, key, footswitch.BlockSize)
 	}
 	return nil
@@ -96,10 +102,10 @@ func (p *Patch) encodeMemory(out EncodedBlocks) error {
 	hexbyte.Write(out[NameKey], p.name[:])
 	reserve(out, InputKey, len(p.input))
 	hexbyte.Write(out[InputKey], p.input[:])
-	for s, block := range p.switches {
-		key, _ := footswitch.Switch(s).Key()
+	for _, assignment := range p.switchAssignments() {
+		key := assignment.key
 		reserve(out, key, footswitch.BlockSize)
-		if err := block.EncodeInto(out[key]); err != nil {
+		if err := assignment.block.EncodeInto(out[key]); err != nil {
 			return err
 		}
 	}
