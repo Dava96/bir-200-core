@@ -45,3 +45,22 @@ Use `file.SwapImpulseResponseSlots(first, second)` to exchange two complete user
 - Organize parameter handling by domain, including amp, EQ, cabinet, noise suppressor, and send/return, with shared hexadecimal decoding.
 - Import and export one or more patches.
 - Convert a WAV channel into user IR coefficients and encode them into an IR slot. Ordinary bank edits preserve existing encrypted IR data.
+
+## Go documentation style
+
+Document new public APIs with a doc comment immediately above the declaration. Open with a complete sentence that names the declaration and states what it does. Start package summaries with `Package name`. A type can start with an article, as in “A File …”. Keep the first sentence useful on its own because Go uses it as the synopsis. See the [Go doc comment guide](https://go.dev/doc/comment) and [the backup package](backup/file.go).
+
+Read the implementation and tests first. Explain the behavior that changes how callers use the API. For a backup edit, that includes when the change becomes part of the file. For a pedal write, it includes what can have changed after an error and how to retry. Put shared rules on the package or type and link to them from related methods. Use a worked example for calls that need to happen in sequence. See [the backup editing example](backup/file.go) and [the pedal recovery comments](pedal/patch.go).
+
+Use blank comment lines between paragraphs and on either side of a `# Heading`. Indent code examples. Use `[File.Encode]` for a Go symbol and `[format guide]: URL` to define an external link on a separate line. Start a deprecation paragraph with `Deprecated: ` and explain the reason or give the replacement when one exists. See [io/fs](https://pkg.go.dev/io/fs#hdr-Path_Names) for package sections and [crypto/rc4](https://pkg.go.dev/crypto/rc4#Cipher.Reset) for a deprecation notice.
+
+Go CI runs the documentation checks on pull requests and pushes to main. To run them locally, install [Vale 3.29.0](https://github.com/vale-cli/vale/releases/tag/v3.29.0) and run these commands from the repository root.
+
+```console
+vale --no-global sync
+vale --no-global .
+vale --no-global test --coverage .vale/styles/GoDoc
+golangci-lint run ./...
+```
+
+[Vale’s GoDoc rules](.vale/styles/GoDoc) check package-synopsis punctuation, heading markers and spacing for capitalized headings, fenced code blocks, inline Markdown links to URLs, deprecation paragraphs, and tags such as `@param`. The Go linter’s `revive` rules check the opening names of documented declarations and packages. Review each comment against the behavior callers rely on.

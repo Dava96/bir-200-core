@@ -1,0 +1,56 @@
+extends: existence
+message: 'Use a single "# " for Go doc headings, with a blank comment line between the heading and adjacent prose.'
+level: error
+scope: comment.go
+raw:
+  # For spacing, look for a title beginning with a capital letter, so prose
+  # such as "# of active interfaces" does not look like a heading.
+  - '(?m)^(?:#{2,}[ \t]+\S|(?<=\S\r?\n)# \p{Lu}|# \p{Lu}[^\r\n]*\r?\n(?=\S))'
+tests:
+  - name: rejects a Markdown heading level
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      //
+      // ## File Format
+      //
+      // Backups use JSON.
+      package backup
+    contains: GoDoc.Headings
+  - name: allows adjacent counts in inline comments
+    format: go
+    input: |
+      package net
+      type stats struct {
+          a int // # of active interfaces
+          b int // # of other interfaces
+      }
+    absent: GoDoc.Headings
+  - name: allows Go doc headings
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      //
+      // # File Format
+      //
+      // Backups use JSON.
+      package backup
+    absent: GoDoc.Headings
+  - name: rejects a heading touching the previous paragraph
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      // # File Format
+      //
+      // Backups use JSON.
+      package backup
+    contains: GoDoc.Headings
+  - name: rejects a heading touching the next paragraph
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      //
+      // # File Format
+      // Backups use JSON.
+      package backup
+    contains: GoDoc.Headings

@@ -1,6 +1,6 @@
 # Go conventions
 
-Keep Go source and test files free of comments, including directives. Run `golangci-lint run ./...` from the repository root. Use `golangci-lint run --fix ./...` for single-line comment fixes. Remove multiline comments manually to preserve token boundaries and line breaks. Review directive removal because it can change build behavior. The linter analyzes files selected by the active Go build configuration.
+Use the [Go API documentation skill](.agents/skills/go-api-documentation/SKILL.md) when writing or revising Go comments, API examples, or developer documentation for the library. Check the implementation and tests for the behavior callers rely on. Run `golangci-lint run ./...` and `vale --no-global .` from the repository root.
 
 Use `bool` for settings whose two states mean off/on or false/true. Translate between `false`/`true` and the device bytes `0`/`1` in the codec. Use named choices for two distinct modes such as Parametric and Graphic. Keep numeric controls such as Noise Suppressor threshold numeric, including when zero means OFF.
 

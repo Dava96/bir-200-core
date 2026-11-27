@@ -1,3 +1,9 @@
+// Package system reads and edits the global settings blocks in an IR-200 backup.
+//
+// Scalar setters update the stored hexadecimal fields in place.
+// [Settings.Equalizer], [Settings.Expression], and
+// [Settings.Assignment] return decoded values. Write changes to those values
+// back using the corresponding setter before encoding the backup.
 package system
 
 import (
@@ -9,8 +15,14 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
+// Settings maps system block keys to their hexadecimal fields. Use settings
+// from a backup with the desired blocks already present.
 type Settings map[string][]string
+
+// Parameter identifies an integer setting for Value and Set.
 type Parameter uint8
+
+// Switch identifies a two-state setting for Enabled and SetEnabled.
 type Switch uint8
 type layout struct {
 	key                                   string
@@ -34,12 +46,17 @@ func (s Settings) write(f layout, value int) error {
 	}
 	return hexbyte.WriteValue(s[f.key], f.offset, f.width, byte(value+f.bias))
 }
+
+// Value reads a setting in its decoded units and checks the supported range.
 func (s Settings) Value(p Parameter) (int, error) {
 	if int(p) >= len(parameters) {
 		return 0, fmt.Errorf("unknown system parameter %d", p)
 	}
 	return s.read(parameters[p])
 }
+
+// Set validates and writes a value using the same units as Value. A missing or
+// undersized destination block returns an error.
 func (s Settings) Set(p Parameter, value int) error {
 	if int(p) >= len(parameters) {
 		return fmt.Errorf("unknown system parameter %d", p)
@@ -56,6 +73,7 @@ func inputLevelLayout(slot int) (layout, error) {
 	return layout{key: inputKey, offset: slot, width: hexbyte.ByteWidth, bias: -MinInputGain, minimum: MinInputGain, maximum: MaxInputGain}, nil
 }
 
+// InputLevel returns the input gain in dB for profile 1 through 10.
 func (s Settings) InputLevel(slot int) (int8, error) {
 	field, err := inputLevelLayout(slot)
 	if err != nil {
@@ -65,6 +83,7 @@ func (s Settings) InputLevel(slot int) (int8, error) {
 	return int8(level), err
 }
 
+// SetInputLevel sets the gain for profile 1 through 10 within -20 to +20 dB.
 func (s Settings) SetInputLevel(slot, dB int) error {
 	field, err := inputLevelLayout(slot)
 	if err != nil {
@@ -73,6 +92,7 @@ func (s Settings) SetInputLevel(slot, dB int) error {
 	return s.write(field, dB)
 }
 
+// Enabled reads a system switch. An invalid stored switch value returns an error.
 func (s Settings) Enabled(p Switch) (bool, error) {
 	if int(p) >= len(switches) {
 		return false, fmt.Errorf("unknown system switch %d", p)
@@ -80,6 +100,8 @@ func (s Settings) Enabled(p Switch) (bool, error) {
 	value, err := s.read(switches[p])
 	return value == 1, err
 }
+
+// SetEnabled sets the state of a system switch.
 func (s Settings) SetEnabled(p Switch, enabled bool) error {
 	if int(p) >= len(switches) {
 		return fmt.Errorf("unknown system switch %d", p)
@@ -90,17 +112,27 @@ func (s Settings) SetEnabled(p Switch, enabled bool) error {
 	}
 	return s.write(switches[p], value)
 }
-func (s Settings) Equalizer() (eq.Block, error)  { return eq.DecodeSystem(s) }
+
+// Equalizer returns a decoded copy of the global equalizer settings.
+func (s Settings) Equalizer() (eq.Block, error) { return eq.DecodeSystem(s) }
+
+// SetEqualizer writes the global equalizer settings back to the system blocks.
 func (s Settings) SetEqualizer(b eq.Block) error { return b.EncodeSystemInto(s) }
+
+// Expression returns a decoded copy of the global expression pedal settings.
 func (s Settings) Expression() (expression.Block, error) {
 	return expression.DecodeSystem(s[expression.SystemKey])
 }
+
+// SetExpression writes the global expression pedal settings to their existing block.
 func (s Settings) SetExpression(b expression.Block) error {
 	return b.EncodeSystemInto(s[expression.SystemKey])
 }
 
+// Control identifies a footswitch or external control whose assignment can be edited.
 type Control uint8
 
+// Controls supported by Assignment and SetAssignment.
 const (
 	OnboardDown Control = iota
 	OnboardUp
@@ -110,6 +142,7 @@ const (
 
 var controlKeys = [...]string{"SYSTEM%CTRL_FSW_DOWN", "SYSTEM%CTRL_FSW_UP", "SYSTEM%CTRL_CTL1", "SYSTEM%CTRL_CTL2"}
 
+// Assignment reads a copy of the global assignment for the specified control.
 func (s Settings) Assignment(c Control) (assignment.Assignment, error) {
 	if int(c) >= len(controlKeys) {
 		return assignment.Assignment{}, fmt.Errorf("unknown control %d", c)
@@ -117,6 +150,8 @@ func (s Settings) Assignment(c Control) (assignment.Assignment, error) {
 	key := controlKeys[c]
 	return assignment.Decode(key, s[key])
 }
+
+// SetAssignment stores the global assignment for the specified control.
 func (s Settings) SetAssignment(c Control, b assignment.Assignment) error {
 	if int(c) >= len(controlKeys) {
 		return fmt.Errorf("unknown control %d", c)

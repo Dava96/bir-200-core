@@ -1,3 +1,9 @@
+// Package pedal reads and writes an IR-200 over USB MIDI.
+//
+// Use [Connect] with a MIDI driver or [Open] with a dedicated pair of ports.
+// Close the session before closing the driver. [Session.EditLive] changes the
+// current edit buffer, [Session.SaveToMemory] writes a stored patch, and
+// [Session.RestoreBackup] writes a complete backup.
 package pedal
 
 import (
@@ -23,6 +29,9 @@ const (
 
 var header = []byte{0xf0, 0x41, 0x10, 0, 0, 0, 0, 6}
 
+// A Session owns the two open MIDI ports and serializes requests to one pedal.
+// The front panel can still change the pedal during a request. Obtain a session
+// with [Connect] or [Open].
 type Session struct {
 	mu      sync.Mutex
 	in      drivers.In
@@ -32,6 +41,9 @@ type Session struct {
 	fault   chan error
 }
 
+// Open starts a session on explicitly selected IR-200 music ports. It opens both
+// ports and listens for replies on the input. The session takes ownership of the
+// ports on success.
 func Open(in drivers.In, out drivers.Out) (*Session, error) {
 	if in == nil || out == nil {
 		return nil, errors.New("both IR-200 music ports are required")
@@ -66,6 +78,8 @@ func Open(in drivers.In, out drivers.Out) (*Session, error) {
 	return s, nil
 }
 
+// Close stops the listener and closes both ports. It returns any port close errors.
+// Subsequent calls to Close return nil.
 func (s *Session) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

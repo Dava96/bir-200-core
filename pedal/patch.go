@@ -128,6 +128,9 @@ func encode(p *bank.Patch) (snapshot, error) {
 	return values, nil
 }
 
+// ReadLive returns the selected memory number and its current patch, including
+// unsaved edits. It returns an error if the selected memory differs between
+// the start and end of the read.
 func (s *Session) ReadLive(ctx context.Context) (int, *bank.Patch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -146,6 +149,8 @@ func (s *Session) ReadLive(ctx context.Context) (int, *bank.Patch, error) {
 	return n, p, err
 }
 
+// ReadMemory reads the stored patch at memory, from 1 to 128, without
+// recalling it. Use [Session.ReadLive] for unsaved edits to the current patch.
 func (s *Session) ReadMemory(ctx context.Context, memory int) (*bank.Patch, error) {
 	if err := checkMemory(memory); err != nil {
 		return nil, err
@@ -159,6 +164,16 @@ func (s *Session) ReadMemory(ctx context.Context, memory int) (*bank.Patch, erro
 	return data.decode()
 }
 
+// EditLive applies edit to the current patch without saving it to pedal memory.
+// Keep expectedMemory selected throughout the edit. If edit returns an error,
+// the method returns that error before writing to the pedal. The callback runs
+// with the session locked and must not call methods on the same session.
+//
+// Once writes begin, an error or cancellation can leave part of the edit
+// applied. Use [Session.ReadLive] to confirm the selected memory and inspect its
+// values before retrying, using a fresh context if ctx was canceled. If you
+// were raising gain from 30 to 31, retry with 31 as the target. Adding one to
+// the value read back could apply the same change twice.
 func (s *Session) EditLive(ctx context.Context, expectedMemory int, edit func(*bank.Patch) error) error {
 	if err := checkMemory(expectedMemory); err != nil {
 		return err
@@ -189,6 +204,13 @@ func (s *Session) EditLive(ctx context.Context, expectedMemory int, edit func(*b
 	return s.apply(ctx, editBuffer, expectedMemory, before, after)
 }
 
+// SaveToMemory writes the patch's supported settings to memory 1 through 128
+// and verifies the stored settings by reading them back. Cabinet selections
+// refer to IRs already on the pedal.
+//
+// If the write is interrupted, some settings may already be saved. Retry with
+// the same destination and patch. SaveToMemory reads the memory again and
+// writes only the blocks that still differ.
 func (s *Session) SaveToMemory(ctx context.Context, memory int, p *bank.Patch) error {
 	if err := checkMemory(memory); err != nil {
 		return err

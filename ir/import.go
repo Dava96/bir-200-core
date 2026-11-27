@@ -10,6 +10,9 @@ import (
 	"github.com/Dava96/bir-200-core/ir/wav"
 )
 
+// NewSlotFromCoefficients builds a populated slot from a display name, a
+// nonempty filename and the fixed-length little-endian coefficient words.
+// It encrypts the coefficients for storage in a backup.
 func NewSlotFromCoefficients(name, filename string, coefficients []byte) (Slot, error) {
 	if filename == "" {
 		return nil, fmt.Errorf("a populated impulse response slot requires a filename")
@@ -31,12 +34,19 @@ func NewSlotFromCoefficients(name, filename string, coefficients []byte) (Slot, 
 
 const importNameLength = 16
 
+// WAVImport contains the metadata and converted coefficients for one channel.
 type WAVImport struct {
-	Name         string
+	// Name is the generated display name.
+	Name string
+	// Filename is the UTF-8 base filename stored in the slot.
 	Filename     string
 	coefficients []byte
 }
 
+// PrepareWAV converts one channel and derives the slot metadata from filename.
+// The display name uses up to 16 characters of the filename stem, substitutes
+// question marks for nonprintable and non-ASCII characters, and prefixes stereo
+// channels with [L] or [R]. The base filename is limited to 127 UTF-8 bytes.
 func PrepareWAV(filename string, data []byte, channel int) (*WAVImport, error) {
 	filename = path.Base(strings.ReplaceAll(filename, `\`, "/"))
 	if filename == "" || filename == "." || filename == "/" || !utf8.ValidString(filename) {
@@ -76,6 +86,8 @@ func wavImportName(filename string, stereo bool, channel int) string {
 	return string(runes)
 }
 
+// NewSlotFromWAV converts a channel and creates a populated backup slot with
+// its generated name, filename, and encrypted coefficients.
 func NewSlotFromWAV(filename string, data []byte, channel int) (Slot, error) {
 	w, err := PrepareWAV(filename, data, channel)
 	if err != nil {
@@ -84,6 +96,10 @@ func NewSlotFromWAV(filename string, data []byte, channel int) (Slot, error) {
 	return NewSlotFromCoefficients(w.Name, w.Filename, w.coefficients)
 }
 
+// WireCoefficients returns the converted coefficients as one nibble per byte,
+// ready for transfer to the pedal.
 func (w *WAVImport) WireCoefficients() ([]byte, error) { return wireCoefficients(w.coefficients) }
 
+// ConvertWAV converts a WAV channel into the IR-200's little-endian coefficient
+// words. Channel 0 is mono or stereo left, and channel 1 is stereo right.
 func ConvertWAV(data []byte, channel int) ([]byte, error) { return wav.Convert(data, channel) }
