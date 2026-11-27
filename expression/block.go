@@ -16,12 +16,17 @@ const (
 	soloOffset     = ampLevelOffset + endpointCount*singleByte
 	sendOffset     = soloOffset + endpointCount*singleByte
 	returnOffset   = sendOffset + endpointCount*nibblePair
-	BlockSize      = returnOffset + endpointCount*nibblePair
+	// BlockSize is the encoded width of the expression pedal settings.
+	BlockSize = returnOffset + endpointCount*nibblePair
 )
 
+// Block holds the selected function and the stored endpoints for each function.
 type Block struct{ data [BlockSize]byte }
 
-func Decode(hexStrings []string) (Block, error)       { return decode(Key, hexStrings) }
+// Decode reads the expression pedal configuration from patch bytes.
+func Decode(hexStrings []string) (Block, error) { return decode(Key, hexStrings) }
+
+// DecodeSystem reads the expression pedal configuration from system bytes.
 func DecodeSystem(hexStrings []string) (Block, error) { return decode(SystemKey, hexStrings) }
 func decode(key string, hexStrings []string) (Block, error) {
 	var b Block
@@ -31,7 +36,10 @@ func decode(key string, hexStrings []string) (Block, error) {
 	return b, nil
 }
 
-func (b Block) EncodeInto(hexStrings []string) error       { return b.encode(Key, hexStrings) }
+// EncodeInto writes the block into the beginning of an existing patch slice.
+func (b Block) EncodeInto(hexStrings []string) error { return b.encode(Key, hexStrings) }
+
+// EncodeSystemInto writes the block into the beginning of an existing system slice.
 func (b Block) EncodeSystemInto(hexStrings []string) error { return b.encode(SystemKey, hexStrings) }
 func (b Block) encode(key string, hexStrings []string) error {
 	if len(hexStrings) < BlockSize {
@@ -41,6 +49,8 @@ func (b Block) encode(key string, hexStrings []string) error {
 	return nil
 }
 
+// Value returns an endpoint for f, which can be different from the currently
+// assigned function. Off has no endpoints.
 func (b Block) Value(f Function, end Endpoint) (uint8, error) {
 	field, err := layout(f, end)
 	if err != nil {
@@ -59,6 +69,8 @@ func (b Block) Value(f Function, end Endpoint) (uint8, error) {
 	return value, nil
 }
 
+// Set updates one endpoint. The upper limit depends on the function, and both
+// endpoints can be edited independently of the active assignment.
 func (b *Block) Set(f Function, end Endpoint, value int) error {
 	field, err := layout(f, end)
 	if err != nil {

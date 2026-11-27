@@ -47,6 +47,10 @@ var systemBlocks = [...]struct {
 	{"SYSTEM%CTRL_EXP", 15},
 }
 
+// ReadBackup reads the stored memories, system settings, MIDI map, cabinet
+// favorites, IR order and user IRs into a backup file. Keep the pedal's state
+// stable for the duration of the read. Use ReadLive separately for unsaved edits.
+// A failed or canceled read returns no file.
 func (s *Session) ReadBackup(ctx context.Context) (*backup.File, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

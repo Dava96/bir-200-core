@@ -5,7 +5,15 @@ linters:
     - gocritic
   exclusions:
     generated: disable
+    rules:
+      - linters: [revive]
+        text: '^(exported: .* should (have (a )?comment|be commented)|package-comments: should have a package comment)'
   settings:
+    revive:
+      rules:
+        - name: exported
+          arguments: [disable-stuttering-check]
+        - name: package-comments
     gocritic:
       enabled-checks:
         - ruleguard

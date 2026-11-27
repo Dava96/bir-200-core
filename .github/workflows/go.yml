@@ -5,11 +5,39 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      check_documentation:
+        description: Run Vale and Go comment checks for the documentation comparison
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  documentation:
+    if: github.event_name == 'workflow_dispatch' && inputs.check_documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install Vale
+        env:
+          VALE_VERSION: 3.29.0
+          VALE_SHA256: 00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64
+        run: |
+          asset="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/${asset}" --output "$RUNNER_TEMP/$asset"
+          printf '%s  %s\n' "$VALE_SHA256" "$RUNNER_TEMP/$asset" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" vale
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Check Go documentation
+        run: |
+          vale --no-global sync
+          vale --no-global test --coverage .vale/styles/GoDoc
+          vale --no-global .
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -23,6 +51,7 @@ jobs:
         uses: golangci/golangci-lint-action@v9.3.0
         with:
           version: v2.15.0
+          args: ${{ github.event_name == 'workflow_dispatch' && inputs.check_documentation && '--enable revive' || '' }}
 
       - name: Go vet
         run: go vet ./...

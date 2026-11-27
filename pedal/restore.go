@@ -10,6 +10,10 @@ import (
 	"github.com/Dava96/bir-200-core/backup"
 )
 
+// RestoreBackup writes a complete revision 0000 IR-200 backup to the pedal and
+// verifies the result by reading it back. The current USB mode must match the
+// file. Empty slots in the backup clear occupied slots on the device. An
+// interruption can leave a partial restore. Retry with the same backup to finish.
 func (s *Session) RestoreBackup(ctx context.Context, f *backup.File) error {
 	if err := ctx.Err(); err != nil {
 		return err

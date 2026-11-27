@@ -1,7 +1,9 @@
 package eq
 
+// Frequency is a selectable center frequency in hertz.
 type Frequency float64
 
+// The device's supported center frequencies.
 const (
 	Freq20Hz       Frequency = 20
 	Freq25Hz       Frequency = 25
@@ -35,6 +37,8 @@ const (
 	Freq16000Hz    Frequency = 16000
 )
 
+// Frequencies returns the available center frequencies in ascending order.
+// Each call returns its own slice.
 func Frequencies() []Frequency {
 	return []Frequency{
 		Freq20Hz, Freq25Hz, Freq31Point5Hz, Freq40Hz, Freq50Hz,
@@ -46,11 +50,14 @@ func Frequencies() []Frequency {
 	}
 }
 
+// SetFrequency sets the center frequency for a parametric mid band. Choose
+// one of the values returned by Frequencies.
 func (b *Block) SetFrequency(ch Channel, band MidBand, hz Frequency) error {
 	p, _ := band.parameters()
 	return b.Set(ch, p, float64(hz))
 }
 
+// Frequency reads the center frequency of a parametric mid band in hertz.
 func (b *Block) Frequency(ch Channel, band MidBand) (Frequency, error) {
 	p, _ := band.parameters()
 	value, err := b.Value(ch, p)

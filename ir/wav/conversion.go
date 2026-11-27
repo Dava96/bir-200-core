@@ -6,6 +6,7 @@ import (
 	"math"
 )
 
+// The number and width in bytes of the device's little-endian coefficient words.
 const (
 	CoefficientWordCount = 3354
 	CoefficientWordBytes = 4

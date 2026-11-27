@@ -1,0 +1,27 @@
+extends: existence
+message: 'Use a single "# " for Go doc headings.'
+level: error
+scope: comment.go
+raw:
+  - '(?m)^#{2,}[ \t]+\S'
+tests:
+  - name: rejects a Markdown heading level
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      //
+      // ## File Format
+      //
+      // Backups use JSON.
+      package backup
+    contains: GoDoc.Headings
+  - name: allows Go doc headings
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      //
+      // # File Format
+      //
+      // Backups use JSON.
+      package backup
+    absent: GoDoc.Headings

@@ -1,0 +1,22 @@
+extends: existence
+message: 'Replace "%s" with prose that describes the Go API contract.'
+level: error
+scope: comment.go
+raw:
+  - '(?m)^@(?:param|returns?|throws|exception|see|deprecated)\b'
+tests:
+  - name: reports a parameter tag in a Go comment
+    format: go
+    input: |
+      package backup
+      // Decode reads an IR-200 backup.
+      // @param data The backup bytes.
+      func Decode(data []byte) {}
+    contains: GoDoc.Tags
+  - name: allows prose and ignores strings
+    format: go
+    input: |
+      package backup
+      // Decode reads an IR-200 backup from data.
+      func Decode(data []byte) { _ = "// @param data" }
+    absent: GoDoc.Tags

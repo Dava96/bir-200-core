@@ -45,3 +45,22 @@ Use `file.SwapImpulseResponseSlots(first, second)` to exchange two complete user
 - Organize parameter handling by domain, including amp, EQ, cabinet, noise suppressor, and send/return, with shared hexadecimal decoding.
 - Import and export one or more patches.
 - Convert a WAV channel into user IR coefficients and encode them into an IR slot. Ordinary bank edits preserve existing encrypted IR data.
+
+## Go documentation style
+
+Document new public APIs with a doc comment immediately above the declaration. Open with a complete sentence that names the declaration and states what it does. Start package summaries with `Package name`. A type can start with an article, as in “A File …”. Keep the first sentence useful on its own because Go uses it as the synopsis. See the [Go doc comment guide](https://go.dev/doc/comment) and [the backup package](backup/file.go).
+
+Describe what callers can rely on. Use direct verbs such as “reads”, “returns”, and “reports whether”. Refer to parameters by name in sentences. Explain meaningful bounds, errors, mutation, ownership, and zero-value or nil behavior where applicable. For examples, see how [io.Copy](https://pkg.go.dev/io#Copy) distinguishes success from EOF and how [bytes.Clone](https://pkg.go.dev/bytes#Clone) describes a nil input.
+
+Use blank comment lines between paragraphs, `# Heading` for a section heading, and indentation for code examples. Use `[File.Encode]` for a Go symbol and `[format guide]: URL` to define an external link on a separate line. Start a deprecation paragraph with `Deprecated: ` and explain the reason or give the replacement when one exists. See [io/fs](https://pkg.go.dev/io/fs) for package sections and [crypto/rc4](https://pkg.go.dev/crypto/rc4#Reset) for a deprecation notice.
+
+Automatic documentation checks are paused for the baseline. For the later comparison, run Go CI manually with `check_documentation` selected, or install [Vale 3.29.0](https://github.com/vale-cli/vale/releases/tag/v3.29.0) and run the checks locally from the repository root.
+
+```console
+vale --no-global sync
+vale --no-global .
+vale --no-global test --coverage .vale/styles/GoDoc
+golangci-lint run --enable revive ./...
+```
+
+[Vale’s GoDoc rules](.vale/styles/GoDoc) cover heading markers, inline Markdown links to URLs, deprecation markers, and tags such as `@param`. The Go linter’s `revive` rules cover the opening names of documented declarations and packages when enabled.

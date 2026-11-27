@@ -1,3 +1,5 @@
+// Package ir handles user impulse response slots and the metadata and
+// coefficient formats used by backups and the pedal.
 package ir
 
 import (
@@ -9,6 +11,7 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
+// Backup field keys and storage limits for a user IR slot.
 const (
 	NameKey          = "IRDATA%COM"
 	FilenameKey      = "IRDATA%FILE"
@@ -22,6 +25,8 @@ const (
 	maxASCII         = 127
 )
 
+// Slot holds the raw JSON fields for one user impulse response. A nil slot in a
+// backup represents an empty entry. Use the constructors for a populated slot.
 type Slot map[string]json.RawMessage
 
 func (s Slot) block(key string, size int) ([]string, error) {
@@ -42,6 +47,8 @@ func (s Slot) store(key string, data []string) error {
 	s[key] = raw
 	return nil
 }
+
+// Name reads the ASCII display name and removes trailing space padding.
 func (s Slot) Name() (string, error) {
 	block, err := s.block(NameKey, NameSize)
 	if err != nil {
@@ -58,6 +65,9 @@ func (s Slot) Name() (string, error) {
 	}
 	return strings.TrimRight(string(data[:]), " "), nil
 }
+
+// SetName updates the display name in an existing slot. It accepts up to
+// NameSize ASCII bytes and pads the remainder with spaces.
 func (s Slot) SetName(name string) error {
 	block, err := s.block(NameKey, NameSize)
 	if err != nil {
@@ -78,6 +88,9 @@ func (s Slot) writeName(block []string, name string) error {
 	hexbyte.Write(block, data)
 	return s.store(NameKey, block)
 }
+
+// Filename reads the original UTF-8 filename. An empty string is possible.
+// Malformed metadata returns an error.
 func (s Slot) Filename() (string, error) {
 	b, err := s.block(FilenameKey, filenameSize)
 	if err != nil {
@@ -107,6 +120,9 @@ func (s Slot) Filename() (string, error) {
 	}
 	return string(data), nil
 }
+
+// SetFilename updates the filename record in an existing slot. It accepts valid
+// UTF-8 up to MaxFilenameBytes bytes.
 func (s Slot) SetFilename(name string) error {
 	b, err := s.block(FilenameKey, filenameSize)
 	if err != nil {
@@ -127,6 +143,9 @@ func (s Slot) writeFilename(b []string, name string) error {
 	hexbyte.Write(b, raw[:])
 	return s.store(FilenameKey, b)
 }
+
+// EncryptedCoefficients returns the stored encrypted string. Use Coefficients
+// to decrypt and validate it.
 func (s Slot) EncryptedCoefficients() (string, error) {
 	var payload *string
 	if err := json.Unmarshal(s[CoefficientsKey], &payload); err != nil {

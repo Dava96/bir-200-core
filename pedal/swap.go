@@ -14,17 +14,23 @@ type savedImpulseResponse struct {
 	record impulseResponseRecord
 }
 
+// ImpulseResponseSwapRecoveryError reports a failed swap whose original records
+// could not be restored automatically. It holds the affected snapshots in memory.
 type ImpulseResponseSwapRecoveryError struct {
 	cause    error
 	original []savedImpulseResponse
 }
 
+// Error describes the incomplete recovery and its underlying failures.
 func (e *ImpulseResponseSwapRecoveryError) Error() string {
 	return fmt.Sprintf("IR swap recovery incomplete: %v", e.cause)
 }
 
+// Unwrap returns the combined swap and recovery errors.
 func (e *ImpulseResponseSwapRecoveryError) Unwrap() error { return e.cause }
 
+// Restore retries the original slot writes. Use a session connected to the same
+// pedal, and run recovery before editing either slot again.
 func (e *ImpulseResponseSwapRecoveryError) Restore(ctx context.Context, s *Session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -39,6 +45,10 @@ func (s *Session) restoreImpulseResponseSlots(ctx context.Context, original []sa
 	return result
 }
 
+// SwapImpulseResponseSlots exchanges two user IR records, including empty slots,
+// using one-based slot numbers. Patch and favorite references keep their slot
+// numbers. If a write fails, the session tries to restore the affected slots. An
+// ImpulseResponseSwapRecoveryError means that recovery needs to be retried.
 func (s *Session) SwapImpulseResponseSlots(ctx context.Context, first, second int) error {
 	for _, slot := range []int{first, second} {
 		if err := validImpulseResponseSlot(slot); err != nil {

@@ -1,0 +1,34 @@
+extends: existence
+message: 'Start a deprecation paragraph with "Deprecated: " followed by an explanation.'
+level: error
+scope: comment.go
+raw:
+  - '(?im)^(?!(?-i:Deprecated: )[ \t]*\S)deprecated(?:[ \t]*:|[ \t]+[-–—])'
+tests:
+  - name: rejects a lowercase marker
+    format: go
+    input: |
+      package backup
+      // OldDecode reads an IR-200 backup.
+      //
+      // deprecated: Use Decode.
+      func OldDecode() {}
+    contains: GoDoc.Deprecation
+  - name: rejects a marker without a body
+    format: go
+    input: |
+      package backup
+      // OldDecode reads an IR-200 backup.
+      //
+      // Deprecated:
+      func OldDecode() {}
+    contains: GoDoc.Deprecation
+  - name: allows a Go deprecation paragraph
+    format: go
+    input: |
+      package backup
+      // OldDecode reads an IR-200 backup.
+      //
+      // Deprecated: Use [Decode].
+      func OldDecode() {}
+    absent: GoDoc.Deprecation

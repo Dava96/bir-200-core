@@ -1,0 +1,24 @@
+extends: existence
+message: 'Use a Go doc reference link with a separate "[text]: URL" definition.'
+level: error
+scope: comment.go
+raw:
+  # Vale replaces URLs in source comments with spaces before matching.
+  - '\[[^\[\]\r\n]+\]\([ \t]+\)'
+tests:
+  - name: rejects an inline Markdown link
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      // See the [format guide](https://example.com/format).
+      package backup
+    contains: GoDoc.Links
+  - name: allows symbol links and reference links
+    format: go
+    input: |
+      // Package backup reads IR-200 backups.
+      // See [Decode], [File.Patch](1), and the [format guide].
+      //
+      // [format guide]: https://example.com/format
+      package backup
+    absent: GoDoc.Links
