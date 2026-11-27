@@ -105,10 +105,35 @@ func TestRestoreDetectsFinalReadbackMismatch(t *testing.T) {
 	}
 }
 
+type restoreIRPort struct {
+	*impulseResponseTestPort
+	mode byte
+}
+
+func (p *restoreIRPort) Send(msg []byte) error {
+	if address(msg[9:13]) == editorModeAddress {
+		if msg[8] == setData {
+			p.mode = msg[13]
+		} else {
+			p.in.callback(frame(setData, editorModeAddress, []byte{p.mode}), 0)
+		}
+		return nil
+	}
+	if msg[8] == setData && address(msg[9:13]) == (address{0x7f, 0, 2, 0}) {
+		if p.mode != 1 || len(msg) != 17 || msg[13] != 0 || msg[14] != 0 {
+			return errors.New("wrong clear-slot command")
+		}
+		clear(p.memory[impulseResponseFileOffset : impulseResponseFileOffset+filenameLengthWidth])
+		return nil
+	}
+	return p.impulseResponseTestPort.Send(msg)
+}
+
 func TestRestorePopulatedAndEmptyIRSlot(t *testing.T) {
 	in := new(fakeIn)
 	device := &impulseResponseTestPort{in: in, base: impulseResponseBase, memory: make([]byte, impulseResponseSlotStride), trimFilenameWrites: true}
-	s, err := Open(in, device)
+	port := &restoreIRPort{impulseResponseTestPort: device}
+	s, err := Open(in, port)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +171,42 @@ func TestRestorePopulatedAndEmptyIRSlot(t *testing.T) {
 	if err := s.syncRestoreSlot(ctx, 1, impulseResponseRecord{}, true); err != nil {
 		t.Fatal(err)
 	}
+	if port.mode != 0 {
+		t.Fatal("editor mode left enabled")
+	}
 	if got, err := s.readBackupSlot(ctx, 1); err != nil || got != nil {
 		t.Fatal("slot still occupied", err)
+	}
+}
+
+func TestRestoreRetriesPartialWrite(t *testing.T) {
+	s, out := setup(t)
+	ctx := context.Background()
+	f, err := s.ReadBackup(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.UserPatch[0]["PATCH%CTRL_EXP"][0] = "01"
+	f.System["SYSTEM%PHONES"][0] = "0a"
+	phones := address{0x10, 0, 0x10, 0}
+	out.reject = phones
+	if err := s.RestoreBackup(ctx, f); err == nil || len(out.writes) != 2 {
+		t.Fatal("partial write was not detected", err)
+	}
+	out.reject = address{0x7f}
+	out.writes = nil
+	if err := s.RestoreBackup(ctx, f); err != nil || len(out.writes) != 1 || out.writes[0] != phones {
+		t.Fatal("retry failed", out.writes, err)
+	}
+}
+
+func TestRestoreRejectsUnknownSection(t *testing.T) {
+	s, out := setup(t)
+	f, err := backup.Decode([]byte(`{"system":{},"userPatch":[],"formatRev":"0000","device":"IR-200","newSection":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RestoreBackup(context.Background(), f); err == nil || !strings.Contains(err.Error(), "newSection") || len(out.writes) != 0 {
+		t.Fatal(err, out.writes)
 	}
 }

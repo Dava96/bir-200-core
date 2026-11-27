@@ -3,7 +3,9 @@ package pedal
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Dava96/bir-200-core/backup"
 )
@@ -74,7 +76,7 @@ func (s *Session) syncRestoreSlot(ctx context.Context, slot int, want impulseRes
 		if !writeChanges {
 			return fmt.Errorf("expected an empty slot")
 		}
-		return s.write(ctx, impulseResponseAddress(slot, impulseResponseFileOffset), emptyLength[:])
+		return s.clearRestoreSlot(ctx, slot)
 	}
 	if bytes.Equal(filename, want.file) {
 		got := impulseResponseRecord{file: filename}
@@ -110,4 +112,59 @@ func (s *Session) syncRestoreBlock(ctx context.Context, block restoreBlock, writ
 		}
 	}
 	return nil
+}
+
+var editorModeAddress = address{0x7f, 0, 0, 1}
+
+func (s *Session) clearRestoreSlot(ctx context.Context, slot int) (err error) {
+	mode, err := s.read(ctx, editorModeAddress, 1)
+	if err != nil {
+		return err
+	}
+	switch mode[0] {
+	case 0:
+		defer func() {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), replyTimeout+writeSettle)
+			defer cancel()
+			if resetErr := s.write(cleanup, editorModeAddress, mode); resetErr != nil {
+				err = errors.Join(err, fmt.Errorf("restore editor communication mode: %w", resetErr))
+			}
+		}()
+		if err := s.write(ctx, editorModeAddress, []byte{1}); err != nil {
+			return err
+		}
+	case 1:
+	default:
+		return fmt.Errorf("unsupported editor communication mode %d", mode[0])
+	}
+	return s.sendSlotClear(ctx, slot)
+}
+
+func (s *Session) sendSlotClear(ctx context.Context, slot int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	const clearSlotCommand = 0x7f
+	const irClearGroup = 0x02
+	if err := s.out.Send(frame(setData, address{clearSlotCommand, 0, irClearGroup, 0}, []byte{0, byte(slot - 1)})); err != nil {
+		return err
+	}
+	wait, cancel := context.WithTimeout(ctx, replyTimeout)
+	defer cancel()
+	ticker := time.NewTicker(writeSettle)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-wait.Done():
+			return fmt.Errorf("waiting for slot to clear: %w", wait.Err())
+		case <-ticker.C:
+			length, err := s.read(wait, impulseResponseAddress(slot, impulseResponseFileOffset), filenameLengthWidth)
+			if err != nil {
+				return err
+			}
+			if [filenameLengthWidth]byte(length) == ([filenameLengthWidth]byte{}) {
+				return nil
+			}
+		}
+	}
 }
