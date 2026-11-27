@@ -5,6 +5,8 @@ import "fmt"
 const (
 	PatchKey  = "PATCH%EQ"
 	SystemKey = "SYSTEM%EQ"
+	PatchKeyA = PatchKey + "_A"
+	PatchKeyB = PatchKey + "_B"
 )
 
 type Channel uint8

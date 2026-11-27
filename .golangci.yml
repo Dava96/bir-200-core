@@ -1,0 +1,16 @@
+version: "2"
+linters:
+  enable:
+    - mnd
+    - gocritic
+  exclusions:
+    generated: disable
+  settings:
+    gocritic:
+      enabled-checks:
+        - ruleguard
+      disable-all: true
+      settings:
+        ruleguard:
+          rules: '${base-path}/lint/rules.go'
+          failOn: all

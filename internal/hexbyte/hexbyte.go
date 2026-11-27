@@ -5,8 +5,10 @@ import (
 	"strconv"
 )
 
+const hexDigitsPerByte = 2
+
 func Parse(hexString string) (byte, error) {
-	if len(hexString) == 2 {
+	if len(hexString) == hexDigitsPerByte {
 		n, err := strconv.ParseUint(hexString, 16, 8)
 		if err == nil {
 			return byte(n), nil
