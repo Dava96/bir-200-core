@@ -1,7 +1,6 @@
 package ir
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
@@ -37,8 +36,8 @@ func NewSlotFromDevice(name, filename, coefficients []byte) (Slot, error) {
 	if err != nil {
 		return nil, err
 	}
-	s[CoefficientsKey], err = json.Marshal(encoded)
-	return s, err
+	s[CoefficientsKey] = encoded
+	return s, nil
 }
 
 func (s Slot) storeDeviceSlotMetadata(name, filename []byte) error {

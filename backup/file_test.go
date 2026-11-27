@@ -197,3 +197,27 @@ func TestFailedDecodePreservesReceiver(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeOwnsUnknownSectionsAndUsesLastTopLevelValue(t *testing.T) {
+	data := []byte(`{"device":123,"device":"IR-200","formatRev":null,"system":{},"userPatch":[],"future":false,"future": { "keep": [1, 2] }}`)
+	f, err := Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clear(data)
+	if f.Device != "IR-200" || string(f.extra["future"]) != `{ "keep": [1, 2] }` {
+		t.Fatalf("unexpected decoded file: %+v", f)
+	}
+}
+
+func TestDecodeRejectsTrailingData(t *testing.T) {
+	const valid = `{"device":"IR-200","formatRev":"0000","system":{},"userPatch":[]}`
+	if _, err := Decode([]byte(valid + " \r\n\t")); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{" {}", " invalid", "\u00a0"} {
+		if _, err := Decode([]byte(valid + suffix)); err == nil {
+			t.Fatalf("accepted trailing data %q", suffix)
+		}
+	}
+}

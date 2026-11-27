@@ -25,9 +25,12 @@
 package backup
 
 import (
+	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"fmt"
+	"io"
 	"maps"
 	"slices"
 
@@ -73,15 +76,14 @@ func decodeJSON(data []byte, dst any) error {
 // revision, system settings, and stored patch sections. Individual patch
 // settings are decoded when requested through [File.Patch].
 func Decode(data []byte) (*File, error) {
-	var f File
-	if err := decodeJSON(data, &f.extra); err != nil {
+	sections, err := readSections(data)
+	if err != nil {
 		return nil, err
 	}
-	if f.extra == nil {
-		return nil, fmt.Errorf("expected backup object")
-	}
+	var f File
+	f.extra = make(map[string]json.RawMessage)
 	for key, dst := range f.sections() {
-		raw, ok := f.extra[key]
+		raw, ok := sections[key]
 		if !ok {
 			switch key {
 			case "system", "userPatch", "formatRev", "device":
@@ -96,28 +98,66 @@ func Decode(data []byte) (*File, error) {
 		if err := decodeJSON(raw, dst); err != nil {
 			return nil, fmt.Errorf("%s: %w", key, err)
 		}
-		delete(f.extra, key)
+		delete(sections, key)
+	}
+	for key, raw := range sections {
+		f.extra[key] = bytes.Clone(raw)
 	}
 	return &f, nil
+}
+
+func readSections(data []byte) (map[string][]byte, error) {
+	dec := jsontext.NewDecoder(bytes.NewBuffer(data), json.DefaultOptionsV1())
+	first, err := dec.ReadToken()
+	if err != nil {
+		return nil, err
+	}
+	if first.Kind() != '{' {
+		return nil, fmt.Errorf("expected backup object")
+	}
+	sections := make(map[string][]byte)
+	for dec.PeekKind() != '}' {
+		key, err := dec.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+		name := key.String()
+		value, err := dec.ReadValue()
+		if err != nil {
+			return nil, err
+		}
+		end := dec.InputOffset()
+		sections[name] = data[end-int64(len(value)) : end]
+	}
+	if _, err := dec.ReadToken(); err != nil {
+		return nil, err
+	}
+	if _, err := dec.ReadToken(); err != io.EOF {
+		if err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("unexpected data after backup object")
+	}
+	return sections, nil
 }
 
 // Encode returns the updated .alb contents as JSON. It preserves unrecognized
 // top-level sections, though key order and whitespace may change. The caller
 // chooses where to save the returned bytes.
 func (f *File) Encode() ([]byte, error) {
-	sections := maps.Clone(f.extra)
-	if sections == nil {
-		sections = make(map[string]json.RawMessage)
+	sections := f.sections()
+	for key, raw := range f.extra {
+		if _, known := sections[key]; !known {
+			sections[key] = raw
+		}
 	}
-	for key, src := range f.sections() {
-		data, err := json.Marshal(src)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", key, err)
+	for key, empty := range map[string]bool{
+		"midi": f.MIDI == nil, "cabInfo": f.CabinetFavorites == nil,
+		"irInfo": f.ImpulseResponseIndex == nil, "irData": f.ImpulseResponseData == nil,
+	} {
+		if f.omitted[key] && empty {
+			delete(sections, key)
 		}
-		if f.omitted[key] && string(data) == "null" {
-			continue
-		}
-		sections[key] = data
 	}
 	return json.Marshal(sections)
 }

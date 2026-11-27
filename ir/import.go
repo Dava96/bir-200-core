@@ -1,7 +1,6 @@
 package ir
 
 import (
-	"encoding/json"
 	"fmt"
 	"path"
 	"strings"
@@ -28,8 +27,8 @@ func NewSlotFromCoefficients(name, filename string, coefficients []byte) (Slot, 
 	if err != nil {
 		return nil, err
 	}
-	s[CoefficientsKey], err = json.Marshal(payload)
-	return s, err
+	s[CoefficientsKey] = payload
+	return s, nil
 }
 
 const importNameLength = 16

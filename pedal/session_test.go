@@ -39,6 +39,7 @@ type fakeOut struct {
 	in     *fakeIn
 	data   map[address][]byte
 	writes []address
+	reads  int
 	reject address
 	bad    bool
 }
@@ -52,6 +53,7 @@ func (p *fakeOut) Send(msg []byte) error {
 		}
 		return nil
 	}
+	p.reads++
 	value := p.data[a]
 	if value == nil {
 		value = make([]byte, int(msg[15])<<midiDigitBits|int(msg[16]))
@@ -63,7 +65,7 @@ func (p *fakeOut) Send(msg []byte) error {
 	p.in.callback(reply, 0)
 	return nil
 }
-func setup(t *testing.T) (*Session, *fakeOut) {
+func setup(t testing.TB) (*Session, *fakeOut) {
 	t.Helper()
 	in := new(fakeIn)
 	out := &fakeOut{in: in, data: map[address][]byte{{}: {0, 0}}}
