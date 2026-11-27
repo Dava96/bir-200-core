@@ -7,7 +7,7 @@ import (
 
 	"github.com/Dava96/bir-200-core/bank"
 	"github.com/Dava96/bir-200-core/cabinet"
-	"github.com/Dava96/bir-200-core/ir"
+	ImpulseResponse "github.com/Dava96/bir-200-core/ir"
 	"github.com/Dava96/bir-200-core/midi"
 	"github.com/Dava96/bir-200-core/system"
 )
