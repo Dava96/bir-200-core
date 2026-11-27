@@ -61,7 +61,7 @@ The destination is 1–128. Channel 0 selects mono or stereo left, and 1 selects
 
 ## Swap two user IR slots
 
-Call `session.SwapIRSlots(ctx, first, second)` with slot numbers 1–128. It reads the two slot records, exchanges their names, filename records and coefficients, and verifies the writes. Swapping with an empty slot moves the IR. Patches and favorites keep their slot numbers.
+Call `session.SwapImpulseResponseSlots(ctx, first, second)` with slot numbers 1–128. It reads the two slot records, exchanges their names, filename records and coefficients, and verifies the writes. Swapping with an empty slot moves the IR. Patches and favorites keep their slot numbers.
 
 The device receives multiple writes. After an interrupted swap, the session attempts to restore the original records. If recovery also fails, retain the returned error, reconnect the same pedal and restore the snapshots before making further changes to those slots:
 

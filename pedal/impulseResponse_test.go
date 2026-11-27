@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Dava96/bir-200-core/ImpulseResponse"
+	ImpulseResponse "github.com/Dava96/bir-200-core/ir"
 )
 
 type impulseResponseTestPort struct {
@@ -70,7 +70,7 @@ func (p *impulseResponseTestPort) filenameWrite(pos int, chunk []byte) []byte {
 	return chunk[:min(len(chunk), max(0, end-offset))]
 }
 
-func TestIRUpload(t *testing.T) {
+func TestImpulseResponseUpload(t *testing.T) {
 	in := new(fakeIn)
 	out := &impulseResponseTestPort{in: in, base: 0x69*128*128*128 + 0x7e*128*128, memory: make([]byte, 32+260+26832)}
 	s, err := Open(in, out)
@@ -153,7 +153,7 @@ func (p *swapTestPort) Send(msg []byte) error {
 	return p.impulseResponseTestPort.Send(msg)
 }
 
-func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
+func TestPedalSwapImpulseResponseSlotsAndRecovery(t *testing.T) {
 	in := new(fakeIn)
 	device := &swapTestPort{impulseResponseTestPort: &impulseResponseTestPort{in: in, base: impulseResponseBase, memory: make([]byte, impulseResponseSlotStride*2), trimFilenameWrites: true}}
 	s, err := Open(in, device)
@@ -173,14 +173,14 @@ func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
 	orig := bytes.Clone(device.memory)
 	ctx := context.Background()
 	for _, pair := range [][2]int{{0, 2}, {1, 129}} {
-		if s.SwapIRSlots(ctx, pair[0], pair[1]) == nil {
+		if s.SwapImpulseResponseSlots(ctx, pair[0], pair[1]) == nil {
 			t.Fatal(pair)
 		}
 	}
-	if err := s.SwapIRSlots(ctx, 1, 1); err != nil || device.writes != 0 {
+	if err := s.SwapImpulseResponseSlots(ctx, 1, 1); err != nil || device.writes != 0 {
 		t.Fatal(err)
 	}
-	if err := s.SwapIRSlots(ctx, 1, 2); err != nil {
+	if err := s.SwapImpulseResponseSlots(ctx, 1, 2); err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(device.memory[:impulseResponseSlotStride], orig[impulseResponseSlotStride:]) || !bytes.Equal(device.memory[impulseResponseSlotStride:], orig[:impulseResponseSlotStride]) {
@@ -188,7 +188,7 @@ func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
 	}
 	swapped := bytes.Clone(device.memory)
 	device.failAddress = impulseResponseAddress(2, impulseResponseCoefficientOffset)
-	err = s.SwapIRSlots(ctx, 1, 2)
+	err = s.SwapImpulseResponseSlots(ctx, 1, 2)
 	var recovery *ImpulseResponseSwapRecoveryError
 	if !errors.As(err, &recovery) {
 		t.Fatal("missing recovery snapshots", err)

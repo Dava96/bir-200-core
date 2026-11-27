@@ -9,14 +9,14 @@ import (
 
 const impulseResponseRecoveryTimeout = time.Minute
 
-type savedIR struct {
+type savedImpulseResponse struct {
 	slot   int
 	record impulseResponseRecord
 }
 
 type ImpulseResponseSwapRecoveryError struct {
 	cause    error
-	original []savedIR
+	original []savedImpulseResponse
 }
 
 func (e *ImpulseResponseSwapRecoveryError) Error() string {
@@ -28,20 +28,20 @@ func (e *ImpulseResponseSwapRecoveryError) Unwrap() error { return e.cause }
 func (e *ImpulseResponseSwapRecoveryError) Restore(ctx context.Context, s *Session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.restoreIRSlots(ctx, e.original)
+	return s.restoreImpulseResponseSlots(ctx, e.original)
 }
 
-func (s *Session) restoreIRSlots(ctx context.Context, original []savedIR) error {
+func (s *Session) restoreImpulseResponseSlots(ctx context.Context, original []savedImpulseResponse) error {
 	var result error
 	for _, v := range original {
-		result = errors.Join(result, s.replaceIR(ctx, v.slot, v.record))
+		result = errors.Join(result, s.replaceImpulseResponse(ctx, v.slot, v.record))
 	}
 	return result
 }
 
-func (s *Session) SwapIRSlots(ctx context.Context, first, second int) error {
+func (s *Session) SwapImpulseResponseSlots(ctx context.Context, first, second int) error {
 	for _, slot := range []int{first, second} {
-		if err := validIRSlot(slot); err != nil {
+		if err := validImpulseResponseSlot(slot); err != nil {
 			return err
 		}
 	}
@@ -53,30 +53,30 @@ func (s *Session) SwapIRSlots(ctx context.Context, first, second int) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	a, err := s.readIR(ctx, first)
+	a, err := s.readImpulseResponse(ctx, first)
 	if err != nil {
 		return err
 	}
-	b, err := s.readIR(ctx, second)
+	b, err := s.readImpulseResponse(ctx, second)
 	if err != nil {
 		return err
 	}
 	if a.equal(b) {
 		return nil
 	}
-	original := []savedIR{{first, a}, {second, b}}
+	original := []savedImpulseResponse{{first, a}, {second, b}}
 	for i, record := range []impulseResponseRecord{b, a} {
-		if err := s.replaceIR(ctx, original[i].slot, record); err != nil {
-			return s.recoverIRSwap(ctx, err, original[:i+1])
+		if err := s.replaceImpulseResponse(ctx, original[i].slot, record); err != nil {
+			return s.recoverImpulseResponseSwap(ctx, err, original[:i+1])
 		}
 	}
 	return nil
 }
 
-func (s *Session) recoverIRSwap(ctx context.Context, cause error, touched []savedIR) error {
+func (s *Session) recoverImpulseResponseSwap(ctx context.Context, cause error, touched []savedImpulseResponse) error {
 	recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), impulseResponseRecoveryTimeout)
 	defer cancel()
-	if err := s.restoreIRSlots(recovery, touched); err != nil {
+	if err := s.restoreImpulseResponseSlots(recovery, touched); err != nil {
 		return &ImpulseResponseSwapRecoveryError{cause: errors.Join(cause, err), original: touched}
 	}
 	return fmt.Errorf("IR swap failed; originals restored: %w", cause)

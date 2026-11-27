@@ -3,7 +3,7 @@ package backup
 import (
 	"fmt"
 
-	"github.com/Dava96/bir-200-core/ImpulseResponse"
+	ImpulseResponse "github.com/Dava96/bir-200-core/ir"
 )
 
 func (f *File) checkImpulseResponseSlot(slot int) error {
@@ -49,7 +49,7 @@ func (f *File) replaceImpulseResponse(slot int, entry ImpulseResponse.Slot) {
 	f.ImpulseResponseData[slot-1] = entry
 }
 
-func (f *File) SwapIRSlots(first, second int) error {
+func (f *File) SwapImpulseResponseSlots(first, second int) error {
 	if err := f.checkImpulseResponseSlot(first); err != nil {
 		return err
 	}

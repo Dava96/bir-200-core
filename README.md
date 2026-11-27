@@ -35,9 +35,9 @@ encoded, err := file.Encode()
 
 The importer accepts mono and stereo RIFF/WAVE at 44.1, 48 and 96 kHz with 8-, 16-, 24- or 32-bit integer PCM, or 32-bit IEEE float samples. The first channel determines the onset for both channels. Up to 500 ms after that onset contributes to the cabinet model. A silent file or a clip too short to measure the normalization band returns an error. The display name uses up to 16 characters of the filename stem, with non-ASCII characters replaced by `?`. Stereo selections add `[L]` or `[R]`. The original filename field holds up to 127 UTF-8 bytes on import.
 
-`ImpulseResponse.ConvertWAV` returns the native little-endian coefficient words for one channel. `Slot.Coefficients()` returns the same representation from an existing encrypted backup entry.
+With `github.com/Dava96/bir-200-core/ir` imported as `ImpulseResponse`, `ImpulseResponse.ConvertWAV` returns the native little-endian coefficient words for one channel. `Slot.Coefficients()` returns the same representation from an existing encrypted backup entry.
 
-Use `file.SwapIRSlots(first, second)` to exchange two complete user IR entries in the backup, then call `file.Encode()`. An empty slot can be either endpoint. Patches and cabinet favorites continue to reference their existing slot numbers.
+Use `file.SwapImpulseResponseSlots(first, second)` to exchange two complete user IR entries in the backup, then call `file.Encode()`. An empty slot can be either endpoint. Patches and cabinet favorites continue to reference their existing slot numbers.
 
 ## Scope
 

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Dava96/bir-200-core/ImpulseResponse"
+	ImpulseResponse "github.com/Dava96/bir-200-core/ir"
 )
 
 func stereoImpulseResponseFixture() []byte {
@@ -111,33 +111,33 @@ func TestImportIntoLegacyBackup(t *testing.T) {
 	}
 }
 
-func TestSwapIRSlots(t *testing.T) {
+func TestSwapImpulseResponseSlots(t *testing.T) {
 	original := File{ImpulseResponseData: make([]ImpulseResponse.Slot, ImpulseResponse.SlotCount)}
 	a := ImpulseResponse.Slot{"future": json.RawMessage(`"a"`)}
 	b := ImpulseResponse.Slot{"future": json.RawMessage(`"b"`)}
 	original.ImpulseResponseData[0], original.ImpulseResponseData[127] = a, b
-	if err := original.SwapIRSlots(1, 128); err != nil {
+	if err := original.SwapImpulseResponseSlots(1, 128); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(original.ImpulseResponseData[0], b) || !reflect.DeepEqual(original.ImpulseResponseData[127], a) {
 		t.Fatal("populated records not exchanged")
 	}
-	if err := original.SwapIRSlots(128, 2); err != nil {
+	if err := original.SwapImpulseResponseSlots(128, 2); err != nil {
 		t.Fatal(err)
 	}
 	if original.ImpulseResponseData[127] != nil || !reflect.DeepEqual(original.ImpulseResponseData[1], a) {
 		t.Fatal("empty slot not exchanged")
 	}
 	for _, pair := range [][2]int{{1, 129}, {0, 2}} {
-		if original.SwapIRSlots(pair[0], pair[1]) == nil {
+		if original.SwapImpulseResponseSlots(pair[0], pair[1]) == nil {
 			t.Fatal(pair)
 		}
 	}
-	if err := original.SwapIRSlots(2, 2); err != nil || !reflect.DeepEqual(original.ImpulseResponseData[1], a) {
+	if err := original.SwapImpulseResponseSlots(2, 2); err != nil || !reflect.DeepEqual(original.ImpulseResponseData[1], a) {
 		t.Fatal(err)
 	}
 	var old File
-	if err := old.SwapIRSlots(1, 128); err != nil || old.ImpulseResponseData != nil {
+	if err := old.SwapImpulseResponseSlots(1, 128); err != nil || old.ImpulseResponseData != nil {
 		t.Fatal("absent table was altered", err)
 	}
 }

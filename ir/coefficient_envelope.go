@@ -1,4 +1,4 @@
-package ImpulseResponse
+package ir
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Dava96/bir-200-core/ImpulseResponse/wav"
+	"github.com/Dava96/bir-200-core/ir/wav"
 )
 
 const (

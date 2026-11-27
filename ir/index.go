@@ -1,4 +1,4 @@
-package ImpulseResponse
+package ir
 
 import (
 	"fmt"
