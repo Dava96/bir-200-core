@@ -7,6 +7,7 @@ import (
 
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
@@ -16,6 +17,9 @@ func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 	unprocessedBlocks := maps.Clone(blocks)
 	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
 	if err := patch.decodeAmplifier(unprocessedBlocks); err != nil {
+		return nil, err
+	}
+	if err := patch.decodeNoiseSuppressor(unprocessedBlocks); err != nil {
 		return nil, err
 	}
 	if err := patch.decodeEqualizer(unprocessedBlocks); err != nil {
@@ -38,6 +42,16 @@ func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
 	}
 	p.takeBlock(unprocessedBlocks, amp.Key, amp.BlockSize)
 	p.amplifier = block
+	return nil
+}
+
+func (p *Patch) decodeNoiseSuppressor(unprocessedBlocks EncodedBlocks) error {
+	block, err := noisesuppressor.Decode(unprocessedBlocks[noisesuppressor.Key])
+	if err != nil {
+		return err
+	}
+	p.takeBlock(unprocessedBlocks, noisesuppressor.Key, noisesuppressor.BlockSize)
+	p.noiseSuppressor = block
 	return nil
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/bank"
 	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
@@ -19,8 +20,9 @@ func sample() map[string][]string {
 	return map[string][]string{
 		amp.Key:     strings.Fields("01 37 31 3D 38 47 01 00 32"),
 		eq.PatchKey: {"01"}, eq.PatchKey + "_A": channel, eq.PatchKey + "_B": slices.Clone(channel),
-		sendreturn.Key:   strings.Fields("00 00 06 04 06 04 00 00"),
-		"PATCH%UNMAPPED": {"X", "01"},
+		noisesuppressor.Key: {"1E", "1E"},
+		sendreturn.Key:      strings.Fields("00 00 06 04 06 04 00 00"),
+		"PATCH%UNMAPPED":    {"X", "01"},
 	}
 }
 
@@ -48,6 +50,10 @@ func TestCompactPatch(t *testing.T) {
 	if err := p.SendReturn().Set(sendreturn.SendLevel, 150); err != nil {
 		t.Fatal(err)
 	}
+	if err := p.NoiseSuppressor().Set(noisesuppressor.Threshold, noisesuppressor.ThresholdOff); err != nil {
+		t.Fatal(err)
+	}
+	want[noisesuppressor.Key][0] = "00"
 	want[amp.Key][0] = "0B"
 	for _, side := range []string{"_A", "_B"} {
 		want[eq.PatchKey+side][8] = "1D"
@@ -68,6 +74,7 @@ func TestCompactPatch(t *testing.T) {
 
 func TestPatchPreservesUnknownValues(t *testing.T) {
 	record := sample()
+	record[noisesuppressor.Key] = []string{"ff", "1e", "extension"}
 	record[amp.Key][0] = "fe"
 	record[eq.PatchKey][0] = "00"
 	record[eq.PatchKey+"_A"][eq.Mode] = "FE"
@@ -103,7 +110,7 @@ func TestDecodePatchRejectsMalformedHex(t *testing.T) {
 		key    string
 		offset int
 	}{
-		{amp.Key, 5}, {eq.PatchKey, 0}, {eq.PatchKey + "_A", 21}, {eq.PatchKey + "_B", 1}, {sendreturn.Key, 6},
+		{noisesuppressor.Key, 1}, {amp.Key, 5}, {eq.PatchKey, 0}, {eq.PatchKey + "_A", 21}, {eq.PatchKey + "_B", 1}, {sendreturn.Key, 6},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			record := sample()
@@ -152,7 +159,7 @@ func TestSystemEQBlock(t *testing.T) {
 }
 
 func TestPatchRejectsShortBlocks(t *testing.T) {
-	for _, key := range []string{amp.Key, eq.PatchKey, eq.PatchKey + "_A", eq.PatchKey + "_B", sendreturn.Key} {
+	for _, key := range []string{noisesuppressor.Key, amp.Key, eq.PatchKey, eq.PatchKey + "_A", eq.PatchKey + "_B", sendreturn.Key} {
 		record := sample()
 		record[key] = record[key][:len(record[key])-1]
 		if _, err := bank.DecodePatch(record); err == nil {
