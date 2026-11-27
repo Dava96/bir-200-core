@@ -62,7 +62,7 @@ func TestLinkTransitions(t *testing.T) {
 	if err := block.EncodeInto(data); err != nil {
 		t.Fatal(err)
 	}
-	if data[key][0] != "01" || data[key+"_B"][eq.Mode] != "FE" || data[key+"_B"][eq.Band16kHz+1] != "fb" {
+	if data[key][0] != "01" || data[key+"_A"][eq.Mode] != "FE" || data[key+"_B"][eq.Mode] != "00" || data[key+"_B"][eq.Band16kHz+1] != "fb" {
 		t.Fatal("incorrect link transition")
 	}
 	for _, ch := range []eq.Channel{eq.A, eq.B} {
@@ -70,9 +70,8 @@ func TestLinkTransitions(t *testing.T) {
 		if err := block.Set(ch, eq.LowGain, value); err != nil {
 			t.Fatal(err)
 		}
-		for _, side := range []eq.Channel{eq.A, eq.B} {
-			requireValue(t, &block, side, eq.LowGain, value)
-		}
+		requireValue(t, &block, ch, eq.LowGain, value)
+		requireValue(t, &block, eq.A, eq.LowGain, 1)
 	}
 	if err := block.SetLinked(false); err != nil {
 		t.Fatal(err)
@@ -83,7 +82,7 @@ func TestLinkTransitions(t *testing.T) {
 	if err := block.EncodeInto(data); err != nil {
 		t.Fatal(err)
 	}
-	if data[key+"_A"][2] != "16" || data[key+"_B"][2] != "00" {
+	if data[key+"_A"][2] != "15" || data[key+"_B"][2] != "00" {
 		t.Fatal("unlink did not preserve independent edits")
 	}
 }
@@ -165,8 +164,9 @@ func TestEnabled(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, ch := range []eq.Channel{eq.A, eq.B} {
-			if got, err := block.Enabled(ch); err != nil || got != on {
-				t.Fatalf("linked channel %d: got %t, %v; want %t", ch, got, err, on)
+			want := on && ch == eq.B
+			if got, err := block.Enabled(ch); err != nil || got != want {
+				t.Fatalf("linked channel %d: got %t, %v; want %t", ch, got, err, want)
 			}
 		}
 	}

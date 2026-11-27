@@ -19,6 +19,8 @@ func TestSelectionEncoding(t *testing.T) {
 		{144, "00 09 00", "B810 A 81 CND87-L"},
 		{145, "00 09 01", "112 CEL-CREM R121 DARK"},
 		{155, "00 09 0B", "412 CEL-V30 MULTI+ROOM R"},
+		{156, "00 09 0C", "Reserved cabinet 156"},
+		{208, "00 0D 00", "Reserved cabinet 208"},
 		{209, "00 0D 01", "USER IR 1"},
 		{255, "00 0F 0F", "USER IR 47"},
 		{256, "01 00 00", "USER IR 48"},
@@ -67,7 +69,7 @@ func TestChannelEditsPreserveUnknownData(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := block.Selection(cabinet.A); err == nil {
-		t.Fatal("accepted reserved position")
+		t.Fatal("accepted invalid high nibble")
 	}
 	if _, err := block.Selection(cabinet.B); err == nil {
 		t.Fatal("accepted invalid bank nibble")
@@ -87,7 +89,7 @@ func TestChannelEditsPreserveUnknownData(t *testing.T) {
 			t.Fatal(v)
 		}
 	}
-	for _, p := range []cabinet.Selection{156, 208, 337} {
+	for _, p := range []cabinet.Selection{337, 65535} {
 		if err := block.SetSelection(cabinet.A, p); err == nil {
 			t.Fatal(p)
 		}
@@ -105,7 +107,23 @@ func TestChannelEditsPreserveUnknownData(t *testing.T) {
 	if err := block.EncodeChannelsInto(record); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(record[cabinet.KeyA], strings.Fields("ab 00 0a 00 64 00 a-extension")) || !slices.Equal(record[cabinet.KeyB], strings.Fields("cd 00 0A 00 64 00 b-extension")) {
+	if !slices.Equal(record[cabinet.KeyA], strings.Fields("ab 00 0a 00 64 00 a-extension")) || !slices.Equal(record[cabinet.KeyB], strings.Fields("cd 01 10 00 64 00 b-extension")) {
 		t.Fatal(record)
+	}
+}
+
+func TestReservedCabinetPositionsWhileLinked(t *testing.T) {
+	var block cabinet.Block
+	block.SetLinked(true)
+	for position := cabinet.LastFactory + 1; position < cabinet.FirstUserIR; position++ {
+		if err := block.SetSelection(cabinet.B, position); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := block.Selection(cabinet.B); got != position || err != nil {
+			t.Fatal(position, got, err)
+		}
+		if got, err := block.Selection(cabinet.A); got != cabinet.Thru || err != nil {
+			t.Fatal(position, got, err)
+		}
 	}
 }

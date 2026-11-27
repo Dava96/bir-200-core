@@ -23,7 +23,7 @@ const (
 )
 
 const (
-	_ = iota
+	pageHighOffset = iota
 	pageOffset
 	bankOffset
 	slotOffset
@@ -66,7 +66,11 @@ func (b *Block) Selection(ch Channel) (Selection, error) {
 	if err != nil {
 		return 0, fmt.Errorf("%s: %w", channelKeys[ch], err)
 	}
-	position := Selection(data[pageOffset])*positionsPerPage + Selection(low)
+	page, err := hexbyte.JoinNibbles(data[pageHighOffset], data[pageOffset])
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", channelKeys[ch], err)
+	}
+	position := Selection(page)*positionsPerPage + Selection(low)
 	if !position.supported() {
 		return position, fmt.Errorf("%s: unsupported cabinet position %d", channelKeys[ch], position)
 	}
@@ -78,7 +82,8 @@ func (b *Block) SetSelection(ch Channel, position Selection) error {
 		return fmt.Errorf("unsupported cabinet position %d", position)
 	}
 	bank, slot := hexbyte.SplitNibbles(byte(position % positionsPerPage))
-	return b.setChannelBytes(ch, pageOffset, []byte{byte(position / positionsPerPage), bank, slot})
+	pageHigh, pageLow := hexbyte.SplitNibbles(byte(position / positionsPerPage))
+	return b.setChannelBytes(ch, pageHighOffset, []byte{pageHigh, pageLow, bank, slot})
 }
 
 func (b *Block) MicLevel(ch Channel) (uint8, error)  { return b.level(ch, micLevelOffset) }
@@ -112,15 +117,9 @@ func (b *Block) setChannelBytes(ch Channel, offset int, data []byte) error {
 	if ch >= channelCount {
 		return fmt.Errorf("invalid cabinet channel %d", ch)
 	}
-	linked, err := b.Linked()
-	if err != nil {
+	if _, err := b.Linked(); err != nil {
 		return err
 	}
-	if linked {
-		copy(b.channels[A][offset:], data)
-		copy(b.channels[B][offset:], data)
-	} else {
-		copy(b.channels[ch][offset:], data)
-	}
+	copy(b.channels[ch][offset:], data)
 	return nil
 }

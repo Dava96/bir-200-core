@@ -32,7 +32,7 @@ func UserIR(slot int) (Selection, error) {
 }
 
 func (s Selection) supported() bool {
-	return s <= LastFactory || (s >= FirstUserIR && s <= LastUserIR)
+	return s <= LastUserIR
 }
 
 func (s Selection) String() string {
@@ -44,7 +44,9 @@ func (s Selection) String() string {
 		return bossCabinets[index/len(micVariants)] + " " + micVariants[index%len(micVariants)]
 	case s <= LastFactory:
 		return celestionIRs[s-FirstCelestion]
-	case s >= FirstUserIR && s <= LastUserIR:
+	case s < FirstUserIR:
+		return fmt.Sprintf("Reserved cabinet %d", uint16(s))
+	case s <= LastUserIR:
 		return fmt.Sprintf("USER IR %d", s-FirstUserIR+1)
 	default:
 		return fmt.Sprintf("Unknown cabinet %d", uint16(s))

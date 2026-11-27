@@ -59,9 +59,6 @@ func (b Block) Linked() (bool, error) {
 
 func (b *Block) SetLinked(linked bool) {
 	if linked {
-		if b.data[linkOffset] != linkOn {
-			copy(b.channels[B][pageOffset:], b.channels[A][pageOffset:])
-		}
 		b.data[linkOffset] = linkOn
 	} else {
 		b.data[linkOffset] = linkOff

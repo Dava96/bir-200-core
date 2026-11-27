@@ -65,7 +65,6 @@ func (b *Block) SetLinked(linked bool) error {
 		return err
 	}
 	if linked {
-		b.channels[B] = b.channels[A]
 		b.link = switchOn
 	} else {
 		b.link = switchOff
@@ -86,16 +85,10 @@ func (b *Block) Set(ch Channel, p Parameter, value float64) error {
 	if err != nil {
 		return err
 	}
-	linked, err := b.Linked()
-	if err != nil {
+	if _, err := b.Linked(); err != nil {
 		return err
 	}
-	if linked {
-		b.channels[A][p] = raw
-		b.channels[B][p] = raw
-	} else {
-		b.channels[ch][p] = raw
-	}
+	b.channels[ch][p] = raw
 	return nil
 }
 

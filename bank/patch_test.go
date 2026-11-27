@@ -98,9 +98,7 @@ func TestCompactPatch(t *testing.T) {
 	}
 	want[expression.Key][0] = "04"
 	want[amp.Key][0] = "0B"
-	for _, side := range []string{"_A", "_B"} {
-		want[eq.PatchKey+side][8] = "1D"
-	}
+	want[eq.PatchKeyB][8] = "1D"
 	want[sendreturn.Key][2], want[sendreturn.Key][3] = "09", "06"
 	got, err := p.Encode()
 	if err != nil || !maps.EqualFunc(got, want, slices.Equal[[]string]) {
@@ -195,7 +193,7 @@ func TestSystemEQBlock(t *testing.T) {
 	if err := b.EncodeSystemInto(system); err != nil {
 		t.Fatal(err)
 	}
-	if system[eq.SystemKey+"_B"][2] != "19" {
+	if system[eq.SystemKey+"_A"][2] != "19" || system[eq.SystemKey+"_B"][2] != "14" {
 		t.Fatal(system)
 	}
 	system[eq.SystemKey][0] = "00"
@@ -249,17 +247,13 @@ func TestCabinetAndEQLinksAreIndependent(t *testing.T) {
 			if got, err := again.EQ().Linked(); err != nil || got != eqLinked {
 				t.Fatal("EQ link", got, err)
 			}
-			wantA := uint8(0)
-			if cabLinked {
-				wantA = 37
-			}
-			if got, err := again.Cabinet().DirectMix(cabinet.A); err != nil || got != wantA {
+			if got, err := again.Cabinet().DirectMix(cabinet.A); err != nil || got != 0 {
 				t.Fatal("cabinet A", got, err)
 			}
 			if got, err := again.Cabinet().DirectMix(cabinet.B); err != nil || got != 37 {
 				t.Fatal("cabinet B", got, err)
 			}
-			if got, err := again.EQ().Enabled(eq.A); err != nil || got != eqLinked {
+			if got, err := again.EQ().Enabled(eq.A); err != nil || got {
 				t.Fatal("EQ A", got, err)
 			}
 			if got, err := again.EQ().Enabled(eq.B); err != nil || !got {
