@@ -6,6 +6,7 @@ import (
 
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
@@ -20,12 +21,16 @@ func (p *Patch) Encode() (EncodedBlocks, error) {
 	if p.preservedBlocks == nil {
 		return nil, fmt.Errorf("patch has no source record")
 	}
-	out := make(EncodedBlocks, len(p.preservedBlocks)+5)
+	out := make(EncodedBlocks, len(p.preservedBlocks)+6)
 	for k, v := range p.preservedBlocks {
 		out[k] = slices.Clone(v)
 	}
 	reserve(out, amp.Key, amp.BlockSize)
 	if err := p.amplifier.EncodeInto(out[amp.Key]); err != nil {
+		return nil, err
+	}
+	reserve(out, noisesuppressor.Key, noisesuppressor.BlockSize)
+	if err := p.noiseSuppressor.EncodeInto(out[noisesuppressor.Key]); err != nil {
 		return nil, err
 	}
 	reserve(out, eq.PatchKey, 1)
