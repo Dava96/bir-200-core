@@ -16,8 +16,8 @@ func reserve(record EncodedBlocks, key alb.BlockKey, size int) {
 	}
 }
 
-// Record returns an independent record for the userPatch array in an .alb file.
-func (p *Preset) Record() (EncodedBlocks, error) {
+// Encode returns an independent record for the userPatch array in an .alb file.
+func (p *Preset) Encode() (EncodedBlocks, error) {
 	if p.preservedBlocks == nil {
 		return nil, fmt.Errorf("preset has no source record")
 	}

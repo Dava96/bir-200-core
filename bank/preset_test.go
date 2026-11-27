@@ -54,14 +54,14 @@ func TestCompactPreset(t *testing.T) {
 		want[eq.PresetKey+side][8] = "1D"
 	}
 	want[sendreturn.Key][2], want[sendreturn.Key][3] = "09", "06"
-	got, err := p.Record()
+	got, err := p.Encode()
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatal(got, err)
 	}
 	for _, v := range got {
 		clear(v)
 	}
-	got, err = p.Record()
+	got, err = p.Encode()
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatal("output aliases preset", err)
 	}
@@ -93,7 +93,7 @@ func TestPresetPreservesUnknownValues(t *testing.T) {
 	record[amp.Key][amp.Gain] = "78"
 	record[eq.PresetKey+"_B"][eq.LowGain] = "16"
 	record[sendreturn.Key][0] = "01"
-	got, err := p.Record()
+	got, err := p.Encode()
 	if err != nil || !reflect.DeepEqual(record, got) {
 		t.Fatal(got, err)
 	}
