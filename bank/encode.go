@@ -35,7 +35,7 @@ func (p *Patch) Encode() (EncodedBlocks, error) {
 		return nil, err
 	}
 	reserve(out, eq.PatchKey, 1)
-	for _, key := range []string{eq.PatchKey + "_A", eq.PatchKey + "_B"} {
+	for _, key := range []string{eq.PatchKeyA, eq.PatchKeyB} {
 		reserve(out, key, eq.ChannelSize)
 	}
 	if err := p.equalizer.EncodeInto(out); err != nil {
