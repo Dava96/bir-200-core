@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Dava96/bir-200-core/footswitch"
+	"github.com/Dava96/bir-200-core/assignment"
+	"github.com/Dava96/bir-200-core/externalctl"
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
+	"github.com/Dava96/bir-200-core/onboardfootswitch"
 )
 
 const (
@@ -64,15 +66,15 @@ func (p *Patch) SetInputSetting(value int) error {
 
 type switchAssignment struct {
 	key   string
-	block *footswitch.Block
+	block *assignment.Assignment
 }
 
 func (p *Patch) switchAssignments() [4]switchAssignment {
 	return [...]switchAssignment{
-		{footswitch.OnboardDownKey, p.OnboardDown()},
-		{footswitch.OnboardUpKey, p.OnboardUp()},
-		{footswitch.ExternalCTL1Key, p.ExternalCTL1()},
-		{footswitch.ExternalCTL2Key, p.ExternalCTL2()},
+		{onboardfootswitch.DownKey, &p.OnboardDown().Assignment},
+		{onboardfootswitch.UpKey, &p.OnboardUp().Assignment},
+		{externalctl.CTL1Key, &p.ExternalCTL1().Assignment},
+		{externalctl.CTL2Key, &p.ExternalCTL2().Assignment},
 	}
 }
 
@@ -85,14 +87,14 @@ func (p *Patch) decodeMemory(record EncodedBlocks) error {
 	}
 	p.takeBlock(record, NameKey, len(p.name))
 	p.takeBlock(record, InputKey, len(p.input))
-	for _, assignment := range p.switchAssignments() {
-		key := assignment.key
-		block, err := footswitch.Decode(key, record[key])
+	for _, binding := range p.switchAssignments() {
+		key := binding.key
+		block, err := assignment.Decode(key, record[key])
 		if err != nil {
 			return err
 		}
-		*assignment.block = block
-		p.takeBlock(record, key, footswitch.BlockSize)
+		*binding.block = block
+		p.takeBlock(record, key, assignment.BlockSize)
 	}
 	return nil
 }
@@ -102,10 +104,10 @@ func (p *Patch) encodeMemory(out EncodedBlocks) error {
 	hexbyte.Write(out[NameKey], p.name[:])
 	reserve(out, InputKey, len(p.input))
 	hexbyte.Write(out[InputKey], p.input[:])
-	for _, assignment := range p.switchAssignments() {
-		key := assignment.key
-		reserve(out, key, footswitch.BlockSize)
-		if err := assignment.block.EncodeInto(out[key]); err != nil {
+	for _, binding := range p.switchAssignments() {
+		key := binding.key
+		reserve(out, key, assignment.BlockSize)
+		if err := binding.block.EncodeInto(out[key]); err != nil {
 			return err
 		}
 	}

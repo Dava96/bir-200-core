@@ -7,13 +7,15 @@ import (
 	"testing"
 	"unsafe"
 
+	"github.com/Dava96/bir-200-core/assignment"
 	"github.com/Dava96/bir-200-core/bank"
-	"github.com/Dava96/bir-200-core/footswitch"
+	"github.com/Dava96/bir-200-core/externalctl"
+	"github.com/Dava96/bir-200-core/onboardfootswitch"
 )
 
 func TestMemoryAndSwitchEdits(t *testing.T) {
 	record := sample()
-	record[footswitch.OnboardUpKey] = strings.Fields("02 00 01 01 02 fe extension")
+	record[onboardfootswitch.UpKey] = strings.Fields("02 00 01 01 02 fe extension")
 	p, err := bank.DecodePatch(record)
 	if err != nil {
 		t.Fatal(err)
@@ -41,35 +43,35 @@ func TestMemoryAndSwitchEdits(t *testing.T) {
 		t.Fatal(got, err)
 	}
 	sw := p.OnboardUp()
-	if unsafe.Sizeof(*sw) != uintptr(footswitch.BlockSize) {
-		t.Fatal("footswitch block size")
+	if unsafe.Sizeof(*sw) != uintptr(assignment.BlockSize) {
+		t.Fatal("onboard footswitch block size")
 	}
-	if got, err := sw.Function(); err != nil || got != footswitch.EQ {
+	if got, err := sw.Function(); err != nil || got != assignment.EQ {
 		t.Fatal(got, err)
 	}
-	if got, err := sw.EQTarget(); err != nil || got != footswitch.BothChannels {
+	if got, err := sw.EQTarget(); err != nil || got != assignment.BothChannels {
 		t.Fatal(got, err)
 	}
-	if got, err := sw.SoloMode(); err != nil || got != footswitch.Moment {
+	if got, err := sw.SoloMode(); err != nil || got != assignment.Moment {
 		t.Fatal(got, err)
 	}
-	if got, err := sw.MemoryTarget(); err != nil || got != footswitch.Increment {
+	if got, err := sw.MemoryTarget(); err != nil || got != assignment.Increment {
 		t.Fatal(got, err)
 	}
-	if err := sw.SetFunction(footswitch.Memory); err != nil {
+	if err := sw.SetFunction(assignment.Memory); err != nil {
 		t.Fatal(err)
 	}
-	target, err := footswitch.MemoryNumber(128)
+	target, err := assignment.MemoryNumber(128)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := sw.SetMemoryTarget(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := sw.SetSoloMode(footswitch.Toggle); err != nil {
+	if err := sw.SetSoloMode(assignment.Toggle); err != nil {
 		t.Fatal(err)
 	}
-	if err := sw.SetEQTarget(footswitch.ChannelB); err != nil {
+	if err := sw.SetEQTarget(assignment.ChannelB); err != nil {
 		t.Fatal(err)
 	}
 	for _, err := range []error{sw.SetFunction(4), sw.SetMemoryTarget(130), sw.SetSoloMode(2), sw.SetEQTarget(3)} {
@@ -77,7 +79,7 @@ func TestMemoryAndSwitchEdits(t *testing.T) {
 			t.Fatal("accepted unsupported value")
 		}
 	}
-	record[footswitch.OnboardUpKey] = strings.Fields("00 08 01 00 01 fe extension")
+	record[onboardfootswitch.UpKey] = strings.Fields("00 08 01 00 01 fe extension")
 	record[bank.NameKey] = strings.Fields("20 20 41 20 42 20 20 20 20 20 20 20 20 20 20 20")
 	record[bank.InputKey] = []string{"0A"}
 	out, err := p.Encode()
@@ -90,7 +92,7 @@ func TestMemoryPreservesUnknownBytes(t *testing.T) {
 	record := sample()
 	record[bank.NameKey][0] = "ff"
 	record[bank.InputKey][0] = "fe"
-	record[footswitch.ExternalCTL2Key] = strings.Fields("fe 10 00 ff fd fc extension")
+	record[externalctl.CTL2Key] = strings.Fields("fe 10 00 ff fd fc extension")
 	p, err := bank.DecodePatch(record)
 	if err != nil {
 		t.Fatal(err)
@@ -102,13 +104,16 @@ func TestMemoryPreservesUnknownBytes(t *testing.T) {
 		t.Fatal("unknown input")
 	}
 	sw := p.ExternalCTL2()
+	if unsafe.Sizeof(*sw) != uintptr(assignment.BlockSize) {
+		t.Fatal("external CTL block size")
+	}
 	if _, err = sw.MemoryTarget(); err == nil {
 		t.Fatal("invalid pair")
 	}
-	if err = sw.SetFunction(footswitch.SendReturn); err != nil {
+	if err = sw.SetFunction(assignment.SendReturn); err != nil {
 		t.Fatal(err)
 	}
-	record[footswitch.ExternalCTL2Key][0] = "03"
+	record[externalctl.CTL2Key][0] = "03"
 	out, err := p.Encode()
 	if err != nil || !maps.EqualFunc(record, out, slices.Equal[[]string]) {
 		t.Fatal(out, err)
@@ -118,12 +123,12 @@ func TestMemoryPreservesUnknownBytes(t *testing.T) {
 func TestIndependentSwitchAssignments(t *testing.T) {
 	for _, tc := range []struct {
 		key     string
-		control func(*bank.Patch) *footswitch.Block
+		control func(*bank.Patch) *assignment.Assignment
 	}{
-		{"PATCH%CTRL_FSW_DOWN", (*bank.Patch).OnboardDown},
-		{"PATCH%CTRL_FSW_UP", (*bank.Patch).OnboardUp},
-		{"PATCH%CTRL_CTL1", (*bank.Patch).ExternalCTL1},
-		{"PATCH%CTRL_CTL2", (*bank.Patch).ExternalCTL2},
+		{"PATCH%CTRL_FSW_DOWN", func(p *bank.Patch) *assignment.Assignment { return &p.OnboardDown().Assignment }},
+		{"PATCH%CTRL_FSW_UP", func(p *bank.Patch) *assignment.Assignment { return &p.OnboardUp().Assignment }},
+		{"PATCH%CTRL_CTL1", func(p *bank.Patch) *assignment.Assignment { return &p.ExternalCTL1().Assignment }},
+		{"PATCH%CTRL_CTL2", func(p *bank.Patch) *assignment.Assignment { return &p.ExternalCTL2().Assignment }},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			want := sample()
@@ -131,7 +136,7 @@ func TestIndependentSwitchAssignments(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := tc.control(patch).SetFunction(footswitch.SendReturn); err != nil {
+			if err := tc.control(patch).SetFunction(assignment.SendReturn); err != nil {
 				t.Fatal(err)
 			}
 			want[tc.key][0] = "03"
@@ -143,7 +148,7 @@ func TestIndependentSwitchAssignments(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if fn, err := tc.control(decoded).Function(); err != nil || fn != footswitch.SendReturn {
+			if fn, err := tc.control(decoded).Function(); err != nil || fn != assignment.SendReturn {
 				t.Fatal(fn, err)
 			}
 		})
