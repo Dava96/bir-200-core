@@ -23,6 +23,7 @@ const (
 	MaxTransmitChannel = 18
 	MaxCCIndex         = 63
 	MaxContrast        = 16
+	MinInputSetting    = 1
 	MaxInputSetting    = 10
 	MinInputGain       = -20
 	MaxInputGain       = 20
@@ -64,16 +65,6 @@ const (
 	CabinetDisplay
 	PlayCursor
 	InputPreference
-	InputSetting1
-	InputSetting2
-	InputSetting3
-	InputSetting4
-	InputSetting5
-	InputSetting6
-	InputSetting7
-	InputSetting8
-	InputSetting9
-	InputSetting10
 	DownPreference
 	UpPreference
 	CTL1Preference
@@ -117,17 +108,7 @@ var parameters = [...]layout{
 	DisplayMode:            {"SYSTEM%PREF", 2, 1, 0, 0, 1},
 	CabinetDisplay:         {"SYSTEM%PREF", 4, 1, 0, 0, 1},
 	PlayCursor:             {"SYSTEM%PREF", 5, 1, 0, 0, 1},
-	InputPreference:        {"SYSTEM%INPUT", 0, 1, 0, 0, MaxInputSetting},
-	InputSetting1:          {"SYSTEM%INPUT", 1, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting2:          {"SYSTEM%INPUT", 2, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting3:          {"SYSTEM%INPUT", 3, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting4:          {"SYSTEM%INPUT", 4, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting5:          {"SYSTEM%INPUT", 5, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting6:          {"SYSTEM%INPUT", 6, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting7:          {"SYSTEM%INPUT", 7, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting8:          {"SYSTEM%INPUT", 8, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting9:          {"SYSTEM%INPUT", 9, 1, MaxInputGain, MinInputGain, MaxInputGain},
-	InputSetting10:         {"SYSTEM%INPUT", 10, 1, MaxInputGain, MinInputGain, MaxInputGain},
+	InputPreference:        {inputKey, 0, 1, 0, 0, MaxInputSetting},
 	DownPreference:         {"SYSTEM%CTRL_PREF", 0, 1, 0, 0, 1},
 	UpPreference:           {"SYSTEM%CTRL_PREF", 1, 1, 0, 0, 1},
 	CTL1Preference:         {"SYSTEM%CTRL_PREF", 2, 1, 0, 0, 1},

@@ -49,16 +49,6 @@ func TestNumericBoundaries(t *testing.T) {
 		{CabinetDisplay, "SYSTEM%PREF", 4, 1, 0, 0, 1},
 		{PlayCursor, "SYSTEM%PREF", 5, 1, 0, 0, 1},
 		{InputPreference, "SYSTEM%INPUT", 0, 1, 0, 0, 10},
-		{InputSetting1, "SYSTEM%INPUT", 1, 1, 20, -20, 20},
-		{InputSetting2, "SYSTEM%INPUT", 2, 1, 20, -20, 20},
-		{InputSetting3, "SYSTEM%INPUT", 3, 1, 20, -20, 20},
-		{InputSetting4, "SYSTEM%INPUT", 4, 1, 20, -20, 20},
-		{InputSetting5, "SYSTEM%INPUT", 5, 1, 20, -20, 20},
-		{InputSetting6, "SYSTEM%INPUT", 6, 1, 20, -20, 20},
-		{InputSetting7, "SYSTEM%INPUT", 7, 1, 20, -20, 20},
-		{InputSetting8, "SYSTEM%INPUT", 8, 1, 20, -20, 20},
-		{InputSetting9, "SYSTEM%INPUT", 9, 1, 20, -20, 20},
-		{InputSetting10, "SYSTEM%INPUT", 10, 1, 20, -20, 20},
 		{DownPreference, "SYSTEM%CTRL_PREF", 0, 1, 0, 0, 1},
 		{UpPreference, "SYSTEM%CTRL_PREF", 1, 1, 0, 0, 1},
 		{CTL1Preference, "SYSTEM%CTRL_PREF", 2, 1, 0, 0, 1},
@@ -136,5 +126,50 @@ func TestSwitchBoundaries(t *testing.T) {
 		if _, err := s.Enabled(tc.field); err == nil {
 			t.Fatal(tc)
 		}
+	}
+}
+
+func TestInputLevelSlots(t *testing.T) {
+	block := strings.Fields("09 14 14 14 14 14 14 14 14 14 14")
+	s := Settings{"SYSTEM%INPUT": block}
+	for slot := 1; slot <= 10; slot++ {
+		for _, tc := range []struct {
+			dB  int
+			raw string
+		}{{-20, "00"}, {0, "14"}, {20, "28"}} {
+			want := slices.Clone(block)
+			want[slot] = tc.raw
+			if err := s.SetInputLevel(slot, tc.dB); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(block, want) {
+				t.Fatalf("slot %d: got %v, want %v", slot, block, want)
+			}
+			got, err := s.InputLevel(slot)
+			if err != nil || int(got) != tc.dB {
+				t.Fatalf("slot %d: got %d dB, %v", slot, got, err)
+			}
+		}
+	}
+	before := slices.Clone(block)
+	for _, slot := range []int{MinInputSetting - 1, MaxInputSetting + 1} {
+		if _, err := s.InputLevel(slot); err == nil {
+			t.Errorf("read invalid slot %d", slot)
+		}
+		if err := s.SetInputLevel(slot, 0); err == nil {
+			t.Errorf("wrote invalid slot %d", slot)
+		}
+	}
+	for _, dB := range []int{MinInputGain - 1, MaxInputGain + 1} {
+		if err := s.SetInputLevel(MinInputSetting, dB); err == nil {
+			t.Errorf("accepted %d dB", dB)
+		}
+	}
+	if !slices.Equal(before, block) {
+		t.Fatal("invalid write changed input block")
+	}
+	block[1] = "29"
+	if _, err := s.InputLevel(1); err == nil {
+		t.Fatal("accepted encoded gain above +20 dB")
 	}
 }

@@ -46,6 +46,33 @@ func (s Settings) Set(p Parameter, value int) error {
 	}
 	return s.write(parameters[p], value)
 }
+
+const inputKey = "SYSTEM%INPUT"
+
+func inputLevelLayout(slot int) (layout, error) {
+	if slot < MinInputSetting || slot > MaxInputSetting {
+		return layout{}, fmt.Errorf("input level slot %d outside %d..%d", slot, MinInputSetting, MaxInputSetting)
+	}
+	return layout{key: inputKey, offset: slot, width: hexbyte.ByteWidth, bias: -MinInputGain, minimum: MinInputGain, maximum: MaxInputGain}, nil
+}
+
+func (s Settings) InputLevel(slot int) (int8, error) {
+	field, err := inputLevelLayout(slot)
+	if err != nil {
+		return 0, err
+	}
+	level, err := s.read(field)
+	return int8(level), err
+}
+
+func (s Settings) SetInputLevel(slot, dB int) error {
+	field, err := inputLevelLayout(slot)
+	if err != nil {
+		return err
+	}
+	return s.write(field, dB)
+}
+
 func (s Settings) Enabled(p Switch) (bool, error) {
 	if int(p) >= len(switches) {
 		return false, fmt.Errorf("unknown system switch %d", p)
