@@ -36,7 +36,7 @@ func TestCompactPatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if size := unsafe.Sizeof(cabinet.Block{}); size != uintptr(cabinet.BlockSize) {
+	if size := unsafe.Sizeof(cabinet.Block{}); size != uintptr(cabinet.BlockSize+2*cabinet.ChannelSize) {
 		t.Fatalf("cabinet occupies %d bytes", size)
 	}
 	if size := unsafe.Sizeof(amp.Block{}); size != 9 {
@@ -68,6 +68,10 @@ func TestCompactPatch(t *testing.T) {
 	}
 	want[noisesuppressor.Key][0] = "00"
 	p.Cabinet().SetLinked(false)
+	if err := p.Cabinet().SetSelection(cabinet.B, cabinet.LastUserIR); err != nil {
+		t.Fatal(err)
+	}
+	want[cabinet.KeyB] = []string{"00", "01", "05", "00", "64", "00"}
 	want[cabinet.Key][0] = "00"
 	want[amp.Key][0] = "0B"
 	for _, side := range []string{"_A", "_B"} {
@@ -126,7 +130,7 @@ func TestDecodePatchRejectsMalformedHex(t *testing.T) {
 		key    string
 		offset int
 	}{
-		{cabinet.Key, 2}, {noisesuppressor.Key, 1}, {amp.Key, 5}, {eq.PatchKey, 0}, {eq.PatchKey + "_A", 21}, {eq.PatchKey + "_B", 1}, {sendreturn.Key, 6},
+		{cabinet.KeyA, 3}, {cabinet.KeyB, 5}, {cabinet.Key, 2}, {noisesuppressor.Key, 1}, {amp.Key, 5}, {eq.PatchKey, 0}, {eq.PatchKey + "_A", 21}, {eq.PatchKey + "_B", 1}, {sendreturn.Key, 6},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			record := sample()
@@ -175,11 +179,65 @@ func TestSystemEQBlock(t *testing.T) {
 }
 
 func TestPatchRejectsShortBlocks(t *testing.T) {
-	for _, key := range []string{cabinet.Key, noisesuppressor.Key, amp.Key, eq.PatchKey, eq.PatchKey + "_A", eq.PatchKey + "_B", sendreturn.Key} {
+	for _, key := range []string{cabinet.KeyA, cabinet.KeyB, cabinet.Key, noisesuppressor.Key, amp.Key, eq.PatchKey, eq.PatchKey + "_A", eq.PatchKey + "_B", sendreturn.Key} {
 		record := sample()
 		record[key] = record[key][:len(record[key])-1]
 		if _, err := bank.DecodePatch(record); err == nil {
 			t.Fatal(key)
+		}
+	}
+}
+
+func TestCabinetAndEQLinksAreIndependent(t *testing.T) {
+	for _, cabLinked := range []bool{false, true} {
+		for _, eqLinked := range []bool{false, true} {
+			record := sample()
+			record[cabinet.Key][0] = "00"
+			record[eq.PatchKey][0] = "00"
+			patch, err := bank.DecodePatch(record)
+			if err != nil {
+				t.Fatal(err)
+			}
+			patch.Cabinet().SetLinked(cabLinked)
+			if err := patch.EQ().SetLinked(eqLinked); err != nil {
+				t.Fatal(err)
+			}
+			if err := patch.Cabinet().SetDirectMix(cabinet.B, 37); err != nil {
+				t.Fatal(err)
+			}
+			if err := patch.EQ().SetEnabled(eq.B, true); err != nil {
+				t.Fatal(err)
+			}
+			out, err := patch.Encode()
+			if err != nil {
+				t.Fatal(err)
+			}
+			again, err := bank.DecodePatch(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := again.Cabinet().Linked(); err != nil || got != cabLinked {
+				t.Fatal("cabinet link", got, err)
+			}
+			if got, err := again.EQ().Linked(); err != nil || got != eqLinked {
+				t.Fatal("EQ link", got, err)
+			}
+			wantA := uint8(0)
+			if cabLinked {
+				wantA = 37
+			}
+			if got, err := again.Cabinet().DirectMix(cabinet.A); err != nil || got != wantA {
+				t.Fatal("cabinet A", got, err)
+			}
+			if got, err := again.Cabinet().DirectMix(cabinet.B); err != nil || got != 37 {
+				t.Fatal("cabinet B", got, err)
+			}
+			if got, err := again.EQ().Enabled(eq.A); err != nil || got != eqLinked {
+				t.Fatal("EQ A", got, err)
+			}
+			if got, err := again.EQ().Enabled(eq.B); err != nil || !got {
+				t.Fatal("EQ B", got, err)
+			}
 		}
 	}
 }

@@ -62,6 +62,11 @@ func (p *Patch) decodeCabinet(unprocessedBlocks EncodedBlocks) error {
 	if err != nil {
 		return err
 	}
+	if err := block.DecodeChannels(unprocessedBlocks); err != nil {
+		return err
+	}
+	p.takeBlock(unprocessedBlocks, cabinet.KeyA, cabinet.ChannelSize)
+	p.takeBlock(unprocessedBlocks, cabinet.KeyB, cabinet.ChannelSize)
 	p.takeBlock(unprocessedBlocks, cabinet.Key, cabinet.BlockSize)
 	p.cabinet = block
 	return nil
