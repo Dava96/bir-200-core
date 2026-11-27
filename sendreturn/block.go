@@ -85,8 +85,3 @@ func (b *Block) Set(p Parameter, value int) error {
 	}
 	return nil
 }
-
-// WriteTo writes the effects loop settings to hexadecimal strings.
-//
-// Deprecated: Use EncodeInto.
-func (b Block) WriteTo(hexStrings []string) error { return b.EncodeInto(hexStrings) }
