@@ -17,6 +17,9 @@ import (
 func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 	unprocessedBlocks := maps.Clone(blocks)
 	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
+	if err := patch.decodeMemory(unprocessedBlocks); err != nil {
+		return nil, err
+	}
 	if err := patch.decodeAmplifier(unprocessedBlocks); err != nil {
 		return nil, err
 	}

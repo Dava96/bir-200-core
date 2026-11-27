@@ -21,9 +21,15 @@ import (
 func sample() map[string][]string {
 	channel := strings.Fields("00 00 14 14 14 0E 01 14 17 01 14 14 14 14 14 14 14 14 14 14 14 14")
 	return map[string][]string{
-		expression.Key: strings.Fields("01 00 78 00 64 00 64 00 00 0C 08 00 00 0C 08"),
-		amp.Key:        strings.Fields("01 37 31 3D 38 47 01 00 32"),
-		eq.PatchKey:    {"01"}, eq.PatchKey + "_A": channel, eq.PatchKey + "_B": slices.Clone(channel),
+		bank.NameKey:          strings.Fields("4E 41 54 55 52 41 4C 20 31 20 20 20 20 20 20 20"),
+		bank.InputKey:         {"01"},
+		"PATCH%CTRL_FSW_DOWN": strings.Fields("00 00 00 00 00 00"),
+		"PATCH%CTRL_FSW_UP":   strings.Fields("00 00 01 00 00 00"),
+		"PATCH%CTRL_CTL1":     strings.Fields("01 00 01 00 00 00"),
+		"PATCH%CTRL_CTL2":     strings.Fields("02 00 01 00 00 00"),
+		expression.Key:        strings.Fields("01 00 78 00 64 00 64 00 00 0C 08 00 00 0C 08"),
+		amp.Key:               strings.Fields("01 37 31 3D 38 47 01 00 32"),
+		eq.PatchKey:           {"01"}, eq.PatchKey + "_A": channel, eq.PatchKey + "_B": slices.Clone(channel),
 		ambience.Key:        {"00", "03", "1A", "32", "19"},
 		cabinet.Key:         {"01", "01", "00"},
 		"PATCH%CAB_A":       {"00", "00", "00", "09", "64", "00"},

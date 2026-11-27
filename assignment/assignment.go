@@ -1,0 +1,138 @@
+package assignment
+
+import (
+	"fmt"
+
+	"github.com/Dava96/bir-200-core/internal/hexbyte"
+)
+
+const (
+	functionOffset = iota
+	memoryHigh
+	memoryLow
+	soloOffset
+	eqOffset
+	reservedSendReturnOffset
+	BlockSize
+)
+
+type Function uint8
+
+const (
+	Memory Function = iota
+	AmpSolo
+	EQ
+	SendReturn
+)
+
+type MemoryTarget uint8
+
+const (
+	Decrement MemoryTarget = iota
+	Increment
+	FirstMemory
+)
+const MemoryCount = 128
+const LastMemory = FirstMemory + MemoryCount - 1
+
+func MemoryNumber(number int) (MemoryTarget, error) {
+	if number < 1 || number > MemoryCount {
+		return 0, fmt.Errorf("memory number %d outside 1..%d", number, MemoryCount)
+	}
+	return FirstMemory + MemoryTarget(number-1), nil
+}
+
+type SoloMode uint8
+
+const (
+	Toggle SoloMode = iota
+	Moment
+)
+
+type EQTarget uint8
+
+const (
+	ChannelA EQTarget = iota
+	ChannelB
+	BothChannels
+)
+
+type Assignment struct{ data [BlockSize]byte }
+
+func Decode(key string, src []string) (Assignment, error) {
+	var b Assignment
+	if err := hexbyte.Read(key, src, b.data[:]); err != nil {
+		return Assignment{}, err
+	}
+	return b, nil
+}
+
+func (b Assignment) EncodeInto(dst []string) error {
+	if len(dst) < BlockSize {
+		return fmt.Errorf("switch assignment needs %d bytes, got %d", BlockSize, len(dst))
+	}
+	hexbyte.Write(dst, b.data[:])
+	return nil
+}
+
+func (b Assignment) Function() (Function, error) {
+	f := Function(b.data[functionOffset])
+	if f > SendReturn {
+		return 0, fmt.Errorf("unknown switch function %d", f)
+	}
+	return f, nil
+}
+func (b *Assignment) SetFunction(f Function) error {
+	if f > SendReturn {
+		return fmt.Errorf("unknown switch function %d", f)
+	}
+	b.data[functionOffset] = byte(f)
+	return nil
+}
+
+func (b Assignment) MemoryTarget() (MemoryTarget, error) {
+	value, err := hexbyte.JoinNibbles(b.data[memoryHigh], b.data[memoryLow])
+	if err != nil {
+		return 0, err
+	}
+	target := MemoryTarget(value)
+	if target > LastMemory {
+		return 0, fmt.Errorf("unknown memory target %d", target)
+	}
+	return target, nil
+}
+func (b *Assignment) SetMemoryTarget(target MemoryTarget) error {
+	if target > LastMemory {
+		return fmt.Errorf("unknown memory target %d", target)
+	}
+	b.data[memoryHigh], b.data[memoryLow] = hexbyte.SplitNibbles(byte(target))
+	return nil
+}
+func (b Assignment) SoloMode() (SoloMode, error) {
+	mode := SoloMode(b.data[soloOffset])
+	if mode > Moment {
+		return 0, fmt.Errorf("unknown amp solo mode %d", mode)
+	}
+	return mode, nil
+}
+func (b *Assignment) SetSoloMode(mode SoloMode) error {
+	if mode > Moment {
+		return fmt.Errorf("unknown amp solo mode %d", mode)
+	}
+	b.data[soloOffset] = byte(mode)
+	return nil
+}
+func (b Assignment) EQTarget() (EQTarget, error) {
+	target := EQTarget(b.data[eqOffset])
+	if target > BothChannels {
+		return 0, fmt.Errorf("unknown EQ target %d", target)
+	}
+	return target, nil
+}
+func (b *Assignment) SetEQTarget(target EQTarget) error {
+	if target > BothChannels {
+		return fmt.Errorf("unknown EQ target %d", target)
+	}
+	b.data[eqOffset] = byte(target)
+	return nil
+}
