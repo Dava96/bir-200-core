@@ -9,6 +9,7 @@ import (
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
+	"github.com/Dava96/bir-200-core/expression"
 	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
@@ -17,6 +18,9 @@ func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 	unprocessedBlocks := maps.Clone(blocks)
 	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
 	if err := patch.decodeAmplifier(unprocessedBlocks); err != nil {
+		return nil, err
+	}
+	if err := patch.decodeExpressionPedal(unprocessedBlocks); err != nil {
 		return nil, err
 	}
 	if err := patch.decodeAmbience(unprocessedBlocks); err != nil {
@@ -48,6 +52,16 @@ func (p *Patch) decodeAmplifier(unprocessedBlocks EncodedBlocks) error {
 	}
 	p.takeBlock(unprocessedBlocks, amp.Key, amp.BlockSize)
 	p.amplifier = block
+	return nil
+}
+
+func (p *Patch) decodeExpressionPedal(unprocessedBlocks EncodedBlocks) error {
+	block, err := expression.Decode(unprocessedBlocks[expression.Key])
+	if err != nil {
+		return err
+	}
+	p.takeBlock(unprocessedBlocks, expression.Key, expression.BlockSize)
+	p.expressionPedal = block
 	return nil
 }
 
