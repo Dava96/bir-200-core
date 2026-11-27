@@ -24,11 +24,8 @@ func (b Block) EncodeInto(hexStrings []string) error {
 	return nil
 }
 
-func (p Parameter) width() int {
-	if p == SendLevel || p == ReturnLevel {
-		return 2
-	}
-	return 1
+func (p Parameter) usesNibblePair() bool {
+	return p == SendLevel || p == ReturnLevel
 }
 
 func (p Parameter) maximum() (int, error) {
@@ -54,7 +51,7 @@ func (b Block) Value(p Parameter) (int, error) {
 		return 0, err
 	}
 	raw := b.data[p]
-	if p.width() == 2 {
+	if p.usesNibblePair() {
 		raw, err = hexbyte.JoinNibbles(raw, b.data[p+1])
 		if err != nil {
 			return 0, fmt.Errorf("%s[%d]: %w", Key, p, err)
@@ -74,7 +71,7 @@ func (b *Block) Set(p Parameter, value int) error {
 	if value < 0 || value > maxValue {
 		return fmt.Errorf("%s[%d]: value %d outside 0..%d", Key, p, value, maxValue)
 	}
-	if p.width() == 2 {
+	if p.usesNibblePair() {
 		b.data[p], b.data[p+1] = hexbyte.SplitNibbles(byte(value))
 	} else {
 		b.data[p] = byte(value)

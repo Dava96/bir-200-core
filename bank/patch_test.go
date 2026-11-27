@@ -35,6 +35,12 @@ func TestCompactPatch(t *testing.T) {
 	if size := unsafe.Sizeof(amp.Block{}); size != 9 {
 		t.Fatal(size)
 	}
+	if size := unsafe.Sizeof(noisesuppressor.Block{}); size != uintptr(noisesuppressor.BlockSize) {
+		t.Fatalf("noise suppressor occupies %d bytes, want %d", size, noisesuppressor.BlockSize)
+	}
+	if size := unsafe.Sizeof(sendreturn.Block{}); size != uintptr(sendreturn.BlockSize) {
+		t.Fatalf("send/return occupies %d bytes, want %d", size, sendreturn.BlockSize)
+	}
 	if size := unsafe.Sizeof(eq.Block{}); size != 45 {
 		t.Fatal(size)
 	}

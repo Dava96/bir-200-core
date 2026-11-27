@@ -2,11 +2,16 @@ package hexbyte
 
 import "fmt"
 
+const (
+	nibbleBits = 4
+	nibbleMask = (1 << nibbleBits) - 1
+)
+
 func JoinNibbles(high, low byte) (byte, error) {
-	if high > 0x0F || low > 0x0F {
+	if high > nibbleMask || low > nibbleMask {
 		return 0, fmt.Errorf("invalid nibble pair %02X %02X", high, low)
 	}
-	return high<<4 | low, nil
+	return high<<nibbleBits | low, nil
 }
 
-func SplitNibbles(value byte) (high, low byte) { return value >> 4, value & 0x0F }
+func SplitNibbles(value byte) (high, low byte) { return value >> nibbleBits, value & nibbleMask }

@@ -10,6 +10,8 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
+const knownPatchBlockCount = 6
+
 func reserve(record EncodedBlocks, key string, size int) {
 	if _, ok := record[key]; !ok {
 		record[key] = make([]string, size)
@@ -20,7 +22,7 @@ func (p *Patch) Encode() (EncodedBlocks, error) {
 	if p.preservedBlocks == nil {
 		return nil, fmt.Errorf("patch has no source record")
 	}
-	out := make(EncodedBlocks, len(p.preservedBlocks)+6)
+	out := make(EncodedBlocks, len(p.preservedBlocks)+knownPatchBlockCount)
 	for k, v := range p.preservedBlocks {
 		out[k] = slices.Clone(v)
 	}

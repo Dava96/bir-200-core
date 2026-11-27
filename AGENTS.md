@@ -1,12 +1,12 @@
-# Code comments
+# Go conventions
 
-Use [ASD-STE100 Issue 9](https://www.asd-ste100.org/assets/files/ASD-STE100_ISSUE9.pdf) when you write or revise code comments in this repository. This includes Go documentation comments and test comments.
+Keep Go source and test files free of comments, including directives. Run `golangci-lint run ./...` from the repository root. Use `golangci-lint run --fix ./...` for single-line comment fixes. Remove multiline comments manually to preserve token boundaries and line breaks. Review directive removal because it can change build behavior. The linter analyzes files selected by the active Go build configuration.
 
-- Use short sentences and the active voice. Give one instruction per sentence.
-- Use approved words in their approved meanings. Use the same technical term for the same concept throughout the code.
-- Keep Go identifiers, IR-200 parameter names, and file keys such as `PATCH%EQ` exact.
-- Follow Go documentation conventions. Start a package comment with `Package` and the package name. Start a comment for an exported declaration with its name.
+Use `bool` for settings whose two states mean off/on or false/true. Translate between `false`/`true` and the device bytes `0`/`1` in the codec. Use named choices for two distinct modes such as Parametric and Graphic. Keep numeric controls such as Noise Suppressor threshold numeric, including when zero means OFF.
 
+Store raw patch bytes as `byte` (the Go alias for `uint8`). For stored integer parameters, choose `uint8` for ranges within 0..255 and `int8` for signed ranges within -128..127. Choose a wider type when the documented range or an intermediate calculation requires it. Use `int` for lengths, indexes, and integer inputs that must be range-checked before narrowing. Validate against the parameter limits before converting to the storage type. The linter checks direct `int`, array-of-`int`, and slice-of-`int` fields in structs named `Block`. Extend the compact block size test when adding a fixed-size patch block.
+
+Name parameter limits, encoded widths, and block counts for their meaning in the IR-200 format. Reuse the constants in validation and boundary tests, including tests one step outside each limit. Keep independent expectations from the format specification or a saved patch so a change to a constant can be detected. Run `golangci-lint run ./...` to check for magic numbers. Review domain-specific uses of 0 and 1 as well.
 
 # Current Status 
 
