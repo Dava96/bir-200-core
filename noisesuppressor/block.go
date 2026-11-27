@@ -19,8 +19,12 @@ const (
 	parameterCount
 )
 
-// ThresholdOff is the threshold value for OFF.
-const ThresholdOff = 0
+const (
+	MinValue = 0
+	MaxValue = 100
+	// ThresholdOff is the threshold value for OFF.
+	ThresholdOff = MinValue
+)
 
 // BlockSize is the number of known bytes in PATCH%NS.
 const BlockSize = int(parameterCount)
@@ -52,7 +56,7 @@ func (b *Block) Value(p Parameter) (int, error) {
 		return 0, fmt.Errorf("%s: invalid offset %d", Key, p)
 	}
 	raw := b.data[p]
-	if raw > 100 {
+	if raw > MaxValue {
 		return 0, fmt.Errorf("%s[%d]: unsupported byte 0x%02X", Key, p, raw)
 	}
 	return int(raw), nil
@@ -63,8 +67,8 @@ func (b *Block) Set(p Parameter, value int) error {
 	if p >= parameterCount {
 		return fmt.Errorf("%s: invalid offset %d", Key, p)
 	}
-	if value < 0 || value > 100 {
-		return fmt.Errorf("%s[%d]: value %d outside 0..100", Key, p, value)
+	if value < MinValue || value > MaxValue {
+		return fmt.Errorf("%s[%d]: value %d outside %d..%d", Key, p, value, MinValue, MaxValue)
 	}
 	b.data[p] = byte(value)
 	return nil
