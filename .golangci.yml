@@ -3,6 +3,7 @@ linters:
   enable:
     - mnd
     - gocritic
+    - revive
   exclusions:
     generated: disable
     rules:

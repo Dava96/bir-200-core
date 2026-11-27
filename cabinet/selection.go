@@ -2,8 +2,10 @@ package cabinet
 
 import "fmt"
 
+// Selection is a zero-based position in the device's cabinet list.
 type Selection uint16
 
+// Positions and ranges for bypass, factory cabinets, and user IRs.
 const (
 	Thru                     Selection = 0
 	FirstFactory             Selection = 1
@@ -24,6 +26,8 @@ var celestionImpulseResponses = [...]string{
 	"112 CEL-CREM R121 DARK", "112 CEL-RUBY MULTI", "212 CEL-BLUE D421 BALANC", "212 CEL-G12 R121 BALANC", "412 CEL-V30 D57 FAT", "412 CEL-G12T R121 BALANC", "412 CEL-CRB D57 BRIGHT", "412 CEL-GRB R121 BRIGHT", "412 CEL-G12 D421+R121", "412 CEL-V30 MULTI+ROOM L", "412 CEL-V30 MULTI+ROOM R",
 }
 
+// UserImpulseResponse converts a one-based user IR slot to its cabinet list
+// position.
 func UserImpulseResponse(slot int) (Selection, error) {
 	if slot < 1 || slot > UserImpulseResponseCount {
 		return 0, fmt.Errorf("user IR slot %d outside 1..%d", slot, UserImpulseResponseCount)
@@ -35,6 +39,8 @@ func (s Selection) supported() bool {
 	return s <= LastUserImpulseResponse
 }
 
+// String gives the cabinet's display name or a label for a reserved or unknown
+// position.
 func (s Selection) String() string {
 	switch {
 	case s == Thru:

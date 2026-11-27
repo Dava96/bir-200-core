@@ -1,3 +1,6 @@
+// Package midi handles the IR-200's stored MIDI program-change map.
+// Programs and destinations use the displayed numbering, 1 through 128.
+// A destination of [NoMemory] leaves the program unmapped.
 package midi
 
 import (
@@ -6,7 +9,10 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
+// ProgramMapKey identifies the program map block in a backup.
 const ProgramMapKey = "MIDI%PCMAP"
+
+// Program numbers and memory destinations use the device's displayed numbering.
 const (
 	FirstProgram = 1
 	LastProgram  = 128
@@ -14,8 +20,11 @@ const (
 	LastMemory   = 128
 )
 
+// ProgramMap contains the raw blocks in the MIDI program-change table.
 type ProgramMap map[string][]string
 
+// Destination reads the memory assigned to program 1 through 128. A return value
+// of NoMemory means the program has no destination.
 func (m ProgramMap) Destination(program int) (uint8, error) {
 	if program < FirstProgram || program > LastProgram {
 		return 0, fmt.Errorf("invalid program number %d", program)
@@ -29,6 +38,9 @@ func (m ProgramMap) Destination(program int) (uint8, error) {
 	}
 	return uint8(v), nil
 }
+
+// SetDestination modifies the existing table entry for program 1 through 128.
+// Set destination to NoMemory to clear the mapping, or to a memory from 1 to 128.
 func (m ProgramMap) SetDestination(program, destination int) error {
 	if program < FirstProgram || program > LastProgram || destination < NoMemory || destination > LastMemory {
 		return fmt.Errorf("invalid mapping from program %d to memory %d", program, destination)

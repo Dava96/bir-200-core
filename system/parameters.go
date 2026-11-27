@@ -1,18 +1,25 @@
 package system
 
+// The available auto-off intervals, including disabled.
 const (
 	AutoOffDisabled = iota
 	AutoOffTenHours
 	AutoOffTwentyMinutes
 )
+
+// USB driver mode choices for the USBMode parameter.
 const (
 	USBVendor = 1 + iota
 	USBGeneric
 )
+
+// Scope choices for the control preferences.
 const (
 	PerMemory = iota
 	SystemWide
 )
+
+// Limits for system parameters and input profiles.
 const (
 	MaxPhonesLevel     = 100
 	MaxOutputType      = 10
@@ -29,6 +36,7 @@ const (
 	MaxInputGain       = 20
 )
 
+// Integer settings accepted by Settings.Value and Settings.Set.
 const (
 	PhonesVolume Parameter = iota
 	PhonesAmbienceLevel
@@ -117,6 +125,7 @@ var parameters = [...]layout{
 	SelectedMemory:         {"SETUP%COM", 0, 2, -1, 1, MaxMemory},
 }
 
+// Switches accepted by Settings.Enabled and Settings.SetEnabled.
 const (
 	AmpEnabled Switch = iota
 	CabinetEnabled

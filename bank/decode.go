@@ -14,6 +14,9 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
+// DecodePatch opens a patch from its encoded blocks. The patch can be edited
+// independently of blocks. It keeps unknown blocks and extra bytes at the
+// end of known blocks for [Patch.Encode].
 func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 	unprocessedBlocks := maps.Clone(blocks)
 	patch := &Patch{preservedBlocks: make(EncodedBlocks)}

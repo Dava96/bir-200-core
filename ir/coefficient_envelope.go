@@ -17,10 +17,11 @@ const (
 	coefficientWordBytes   = wav.CoefficientWordBytes
 	coefficientWordNibbles = 2 * coefficientWordBytes
 	coefficientBinarySize  = coefficientWordCount * coefficientWordBytes
-	WireCoefficientSize    = coefficientWordCount * coefficientWordNibbles
-	coefficientPadding     = aes.BlockSize - WireCoefficientSize%aes.BlockSize
-	coefficientKey         = "\xf7\x98\x63\xc9\x53\x0d\x56\x9c\xe2\xba\xa8\x98\x7e\xd4\x75\x04"
-	coefficientIV          = "\xd0\x65\x49\x7b\x06\xbe\x5c\x52\xa8\x5f\x5b\xd6\xea\xd6\x59\x37"
+	// WireCoefficientSize is the length of the device coefficient record in bytes.
+	WireCoefficientSize = coefficientWordCount * coefficientWordNibbles
+	coefficientPadding  = aes.BlockSize - WireCoefficientSize%aes.BlockSize
+	coefficientKey      = "\xf7\x98\x63\xc9\x53\x0d\x56\x9c\xe2\xba\xa8\x98\x7e\xd4\x75\x04"
+	coefficientIV       = "\xd0\x65\x49\x7b\x06\xbe\x5c\x52\xa8\x5f\x5b\xd6\xea\xd6\x59\x37"
 )
 
 func encryptCoefficients(words []byte) (string, error) {
@@ -45,6 +46,8 @@ func encryptCoefficientPayload(payload []byte) (string, error) {
 	return strings.ToUpper(hex.EncodeToString(payload)), nil
 }
 
+// Coefficients decrypts the slot payload and returns the coefficient words as
+// little-endian bytes.
 func (s Slot) Coefficients() ([]byte, error) {
 	digits, err := s.decryptCoefficientDigits()
 	if err != nil {
@@ -53,6 +56,8 @@ func (s Slot) Coefficients() ([]byte, error) {
 	return decodeCoefficientWords(digits)
 }
 
+// WireCoefficients decrypts the slot payload and returns the device transfer
+// format, one nibble per byte.
 func (s Slot) WireCoefficients() ([]byte, error) {
 	digits, err := s.decryptCoefficientDigits()
 	if err != nil {

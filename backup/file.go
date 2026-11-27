@@ -38,17 +38,24 @@ import (
 	"github.com/Dava96/bir-200-core/system"
 )
 
+// A File is an editable backup. Its settings and tables can be edited in
+// place. Use [File.Patch] and [File.SetPatch] to edit a stored patch.
 type File struct {
 	System               system.Settings
 	MIDI                 midi.ProgramMap
 	CabinetFavorites     cabinet.Favorites
 	ImpulseResponseIndex ImpulseResponse.IndexTable
-	ImpulseResponseData  []ImpulseResponse.Slot
-	UserPatch            []bank.EncodedBlocks
-	Device               string
-	FormatRevision       string
-	extra                map[string]json.RawMessage
-	omitted              map[string]bool
+
+	// ImpulseResponseData is indexed by physical slot, with slot 1 at index 0.
+	// A nil entry represents an empty slot.
+	ImpulseResponseData []ImpulseResponse.Slot
+
+	// UserPatch holds encoded records, with memory 1 at index 0.
+	UserPatch      []bank.EncodedBlocks
+	Device         string
+	FormatRevision string
+	extra          map[string]json.RawMessage
+	omitted        map[string]bool
 }
 
 func (f *File) sections() map[string]any {
@@ -139,7 +146,10 @@ func (f *File) SetPatch(memory int, patch *bank.Patch) error {
 	return nil
 }
 
+// MarshalJSON implements [json.Marshaler] using [File.Encode].
 func (f File) MarshalJSON() ([]byte, error) { return f.Encode() }
+
+// UnmarshalJSON replaces f only after [Decode] succeeds.
 func (f *File) UnmarshalJSON(data []byte) error {
 	decoded, err := Decode(data)
 	if err == nil {
@@ -148,4 +158,6 @@ func (f *File) UnmarshalJSON(data []byte) error {
 	return err
 }
 
+// UnknownSections returns the preserved, unrecognized top-level keys in sorted
+// order.
 func (f *File) UnknownSections() []string { return slices.Sorted(maps.Keys(f.extra)) }

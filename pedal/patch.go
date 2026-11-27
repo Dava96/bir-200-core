@@ -149,6 +149,8 @@ func (s *Session) ReadLive(ctx context.Context) (int, *bank.Patch, error) {
 	return n, p, err
 }
 
+// ReadMemory reads the stored patch at memory, from 1 to 128, without
+// recalling it. Use [Session.ReadLive] for unsaved edits to the current patch.
 func (s *Session) ReadMemory(ctx context.Context, memory int) (*bank.Patch, error) {
 	if err := checkMemory(memory); err != nil {
 		return nil, err

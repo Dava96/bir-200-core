@@ -24,6 +24,10 @@ func impulseResponseAddress(slot, offset int) address {
 	return midiAddress(impulseResponseBase + (slot-1)*impulseResponseSlotStride + offset)
 }
 
+// ImportWAV converts a channel and replaces a physical user IR slot from 1 to 128.
+// Channel 0 selects mono or stereo left, and channel 1 selects stereo right.
+// The transfer verifies the written data. A transfer error can leave a partial
+// replacement, so retry the full import before relying on that slot.
 func (s *Session) ImportWAV(ctx context.Context, slot int, filename string, data []byte, channel int) error {
 	if err := validImpulseResponseSlot(slot); err != nil {
 		return err
