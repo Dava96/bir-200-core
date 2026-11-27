@@ -1,0 +1,133 @@
+package ir
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/Dava96/bir-200-core/internal/hexbyte"
+)
+
+const (
+	NameKey          = "IRDATA%COM"
+	FilenameKey      = "IRDATA%FILE"
+	CoefficientsKey  = "IRDATA%ENCOEF"
+	NameSize         = 32
+	MaxFilenameBytes = 128
+	lengthDigits     = 4
+	filenameSize     = lengthDigits + MaxFilenameBytes*hexbyte.PairWidth
+	nibbleBits       = 4
+	maxNibble        = 15
+	maxASCII         = 127
+)
+
+type Slot map[string]json.RawMessage
+
+func (s Slot) block(key string, size int) ([]string, error) {
+	var data []string
+	if err := json.Unmarshal(s[key], &data); err != nil {
+		return nil, fmt.Errorf("%s: %w", key, err)
+	}
+	if len(data) < size {
+		return nil, fmt.Errorf("%s: need %d bytes", key, size)
+	}
+	return data, nil
+}
+func (s Slot) store(key string, data []string) error {
+	raw, err := json.Marshal(data)
+	if err != nil {
+		return err
+	}
+	s[key] = raw
+	return nil
+}
+func (s Slot) Name() (string, error) {
+	block, err := s.block(NameKey, NameSize)
+	if err != nil {
+		return "", err
+	}
+	var data [NameSize]byte
+	if err := hexbyte.Read(NameKey, block, data[:]); err != nil {
+		return "", err
+	}
+	for _, c := range data {
+		if c > maxASCII {
+			return "", fmt.Errorf("invalid IR name byte %02X", c)
+		}
+	}
+	return strings.TrimRight(string(data[:]), " "), nil
+}
+func (s Slot) SetName(name string) error {
+	if len(name) > NameSize {
+		return fmt.Errorf("IR name exceeds %d bytes", NameSize)
+	}
+	block, err := s.block(NameKey, NameSize)
+	if err != nil {
+		return err
+	}
+	data := []byte(name + strings.Repeat(" ", NameSize-len(name)))
+	for _, c := range data {
+		if c > maxASCII {
+			return fmt.Errorf("invalid IR name byte %02X", c)
+		}
+	}
+	hexbyte.Write(block, data)
+	return s.store(NameKey, block)
+}
+func (s Slot) Filename() (string, error) {
+	b, err := s.block(FilenameKey, filenameSize)
+	if err != nil {
+		return "", err
+	}
+	size := 0
+	for _, digit := range b[:lengthDigits] {
+		n, err := hexbyte.Parse(digit)
+		if err != nil || n > maxNibble {
+			return "", fmt.Errorf("invalid filename length digit %q", digit)
+		}
+		size = size<<nibbleBits | int(n)
+	}
+	if size > MaxFilenameBytes {
+		return "", fmt.Errorf("invalid filename length %d", size)
+	}
+	data := make([]byte, size)
+	for i := range data {
+		v, err := hexbyte.ReadValue(b, lengthDigits+i*hexbyte.PairWidth, hexbyte.PairWidth)
+		if err != nil {
+			return "", err
+		}
+		data[i] = byte(v)
+	}
+	if !utf8.Valid(data) {
+		return "", fmt.Errorf("invalid UTF-8 filename")
+	}
+	return string(data), nil
+}
+func (s Slot) SetFilename(name string) error {
+	if len(name) > MaxFilenameBytes || !utf8.ValidString(name) {
+		return fmt.Errorf("invalid IR filename of %d bytes", len(name))
+	}
+	b, err := s.block(FilenameKey, filenameSize)
+	if err != nil {
+		return err
+	}
+	var raw [filenameSize]byte
+	raw[lengthDigits-2], raw[lengthDigits-1] = hexbyte.SplitNibbles(byte(len(name)))
+	for i, v := range []byte(name) {
+		pos := lengthDigits + i*hexbyte.PairWidth
+		raw[pos], raw[pos+1] = hexbyte.SplitNibbles(v)
+	}
+	hexbyte.Write(b, raw[:])
+	return s.store(FilenameKey, b)
+}
+func (s Slot) EncryptedCoefficients() (string, error) {
+	var payload *string
+	if err := json.Unmarshal(s[CoefficientsKey], &payload); err != nil {
+		return "", err
+	}
+	if payload == nil {
+		return "", fmt.Errorf("missing encrypted coefficients")
+	}
+	return *payload, nil
+}
