@@ -43,7 +43,10 @@ func (p *impulseResponseTestPort) Send(msg []byte) error {
 		p.writes++
 		return nil
 	}
-	size := int(msg[16])
+	if msg[15] > 1 || msg[16] > 127 {
+		return errors.New("invalid read size encoding")
+	}
+	size := int(msg[15])*128 + int(msg[16])
 	data := bytes.Clone(p.memory[pos : pos+size])
 	if p.corrupt {
 		data[0] ^= 1
@@ -200,5 +203,65 @@ func TestPedalSwapImpulseResponseSlotsAndRecovery(t *testing.T) {
 	}
 	if !bytes.Equal(swapped, device.memory) {
 		t.Fatal("failed swap lost original IR data")
+	}
+}
+
+type reorderedReplyPort struct {
+	fakePort
+	in       *fakeIn
+	requests [][]byte
+	batches  []int
+	sent     int
+}
+
+func (p *reorderedReplyPort) Send(request []byte) error {
+	p.sent++
+	p.requests = append(p.requests, request)
+	if len(p.requests) != p.batches[0] {
+		return nil
+	}
+	for i := len(p.requests) - 1; i >= 0; i-- {
+		msg := p.requests[i]
+		size := int(msg[15])*128 + int(msg[16])
+		if msg[15] > 1 || msg[16] > 127 || size > 240 {
+			return errors.New("invalid seven-bit request length")
+		}
+		index := p.sent - len(p.requests) + i
+		reply := frame(setData, address(msg[9:13]), bytes.Repeat([]byte{byte(index)}, size))
+		p.in.callback(reply, 0)
+		if i == len(p.requests)-1 {
+			p.in.callback(reply, 0)
+		}
+	}
+	p.batches = p.batches[1:]
+	p.requests = nil
+	return nil
+}
+
+func TestCoefficientReadWindows(t *testing.T) {
+	const fullChunk = 240
+	const tail = 13
+	in := new(fakeIn)
+	out := &reorderedReplyPort{in: in, batches: []int{8, 2}}
+	s, err := Open(in, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	data := make([]byte, 9*fullChunk+tail)
+	if err := s.readImpulseResponseSection(context.Background(), 128, impulseResponseSection{impulseResponseCoefficientOffset, data}); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.batches) != 0 || out.sent != 10 {
+		t.Fatalf("sent %d requests", out.sent)
+	}
+	for i, v := range data {
+		if v != byte(i/fullChunk) {
+			t.Fatalf("byte %d came from chunk %d", i, v)
+		}
 	}
 }

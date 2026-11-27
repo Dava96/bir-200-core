@@ -87,6 +87,15 @@ func checksum(data []byte) byte {
 
 type address [4]byte
 
+func midiAddress(n int) address {
+	var a address
+	for i := len(a) - 1; i >= 0; i-- {
+		a[i] = byte(n & midiMask)
+		n >>= midiDigitBits
+	}
+	return a
+}
+
 func frame(cmd byte, addr address, data []byte) []byte {
 	msg := append(bytes.Clone(header), cmd)
 	msg = append(msg, addr[:]...)
@@ -94,55 +103,93 @@ func frame(cmd byte, addr address, data []byte) []byte {
 	return append(msg, checksum(msg[len(header)+1:]), endSysEx)
 }
 
+type readRequest struct {
+	addr address
+	dst  []byte
+}
+
 func (s *Session) read(ctx context.Context, addr address, size int) ([]byte, error) {
+	data := make([]byte, size)
+	if err := s.readBatch(ctx, []readRequest{{addr, data}}); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func (s *Session) drainReplies(ctx context.Context) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case err := <-s.fault:
+			return err
+		case <-s.replies:
+		default:
+			return nil
+		}
+	}
+}
+
+func (s *Session) readBatch(ctx context.Context, requests []readRequest) error {
 	if s.stop == nil {
-		return nil, errors.New("closed IR-200 session")
+		return fmt.Errorf("closed IR-200 session")
 	}
 	ctx, cancel := context.WithTimeout(ctx, replyTimeout)
 	defer cancel()
-drain:
-	for {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case err := <-s.fault:
-			return nil, err
-		case <-s.replies:
-		default:
-			break drain
+	if err := s.drainReplies(ctx); err != nil {
+		return err
+	}
+	pending := make(map[address][]byte, len(requests))
+	for _, req := range requests {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
+		size := midiAddress(len(req.dst))
+		if err := s.out.Send(frame(requestData, req.addr, size[:])); err != nil {
+			return err
+		}
+		pending[req.addr] = req.dst
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if err := s.out.Send(frame(requestData, addr, []byte{0, 0, 0, byte(size)})); err != nil {
-		return nil, err
-	}
-	prefix := append(bytes.Clone(header), setData)
-	prefix = append(prefix, addr[:]...)
-	for {
+	for len(pending) > 0 {
 		select {
 		case <-ctx.Done():
-			return nil, fmt.Errorf("read % X: %w", addr, ctx.Err())
+			return fmt.Errorf("read % X: %w", requests[0].addr, ctx.Err())
 		case err := <-s.fault:
-			return nil, err
+			return err
 		case msg := <-s.replies:
-			if !bytes.HasPrefix(msg, prefix) {
+			const commandWidth = 1
+			addrStart := len(header) + commandWidth
+			dataStart := addrStart + len(address{})
+			if len(msg) < dataStart || msg[len(header)] != setData {
 				continue
 			}
-			const trailerSize = 2
-			if len(msg) != len(prefix)+size+trailerSize || msg[len(msg)-1] != endSysEx || checksum(msg[len(header)+1:len(msg)-1]) != 0 {
-				return nil, fmt.Errorf("invalid IR-200 reply at % X", addr)
+			addr := address(msg[addrStart:dataStart])
+			dst, ok := pending[addr]
+			if !ok {
+				continue
 			}
-			data := msg[len(prefix) : len(msg)-trailerSize]
-			for _, v := range data {
-				if v > midiMask {
-					return nil, fmt.Errorf("invalid MIDI data at % X", addr)
-				}
+			if err := copyReply(dst, msg, addr, dataStart); err != nil {
+				return err
 			}
-			return data, nil
+			delete(pending, addr)
 		}
 	}
+	return nil
+}
+
+func copyReply(dst, msg []byte, addr address, dataStart int) error {
+	const trailerSize = 2
+	if len(msg) != dataStart+len(dst)+trailerSize || msg[len(msg)-1] != endSysEx || checksum(msg[len(header)+1:len(msg)-1]) != 0 {
+		return fmt.Errorf("invalid IR-200 reply at % X", addr)
+	}
+	data := msg[dataStart : len(msg)-trailerSize]
+	for _, v := range data {
+		if v > midiMask {
+			return fmt.Errorf("invalid MIDI data at % X", addr)
+		}
+	}
+	copy(dst, data)
+	return nil
 }
 
 func (s *Session) write(ctx context.Context, addr address, data []byte) error {
