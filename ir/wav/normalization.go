@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/bits"
 	"math/cmplx"
+	"sync"
 )
 
 const (
@@ -14,6 +15,20 @@ const (
 	bandHighHz  = 300
 	fftFullTurn = 6.283185307
 )
+
+type fftWorkspace struct {
+	packed, roots []complex128
+}
+
+var fftWorkspaces [bits.UintSize]sync.Pool
+
+func normalizationWorkspace(size int) (*fftWorkspace, *sync.Pool) {
+	pool := &fftWorkspaces[bits.TrailingZeros(uint(size))]
+	if workspace, ok := pool.Get().(*fftWorkspace); ok {
+		return workspace, pool
+	}
+	return &fftWorkspace{packed: make([]complex128, size/fftRadix), roots: fftRoots(size)}, pool
+}
 
 func normalizeImpulseResponse(samples []float64) error {
 	if len(samples) == 0 {
@@ -26,8 +41,10 @@ func normalizeImpulseResponse(samples []float64) error {
 		return fmt.Errorf("impulse response too short to measure the %d–%d Hz normalization band", bandLowHz, bandHighHz)
 	}
 
-	packed := packRealSamples(samples, size)
-	roots := fftRoots(size)
+	workspace, pool := normalizationWorkspace(size)
+	defer pool.Put(workspace)
+	packed, roots := workspace.packed, workspace.roots
+	packRealSamples(packed, samples)
 	transformImpulseResponse(packed, roots, false)
 
 	gain, err := normalizationGain(packed, roots, low, high)
@@ -50,17 +67,33 @@ func splitImpulseResponseBin(packed, roots []complex128, bin int) (complex128, c
 
 func transformImpulseResponse(packed, roots []complex128, inverse bool) {
 	size := len(packed)
+	const rootBatch = 256
+	var batch [rootBatch]complex128
 	for half := size / fftRadix; half > 0; half /= fftRadix {
 		stride := size / half
-		for base := 0; base < size; base += fftRadix * half {
-			applyButterflies(packed[base:base+fftRadix*half], roots, stride, inverse)
+		for first := 0; first < half; first += rootBatch {
+			twiddles := batch[:min(rootBatch, half-first)]
+			gatherButterflyRoots(twiddles, roots, first, stride, inverse)
+			for base := first; base < size; base += fftRadix * half {
+				applyButterflies(packed[base:base+len(twiddles)], packed[base+half:base+half+len(twiddles)], twiddles)
+			}
 		}
 	}
 	reorderBitReversedBins(packed)
 }
 
-func packRealSamples(samples []float64, size int) []complex128 {
-	packed := make([]complex128, size/fftRadix)
+func gatherButterflyRoots(batch, roots []complex128, first, stride int, inverse bool) {
+	for j := range batch {
+		root := roots[(first+j)*stride]
+		if inverse {
+			root = cmplx.Conj(root)
+		}
+		batch[j] = root
+	}
+}
+
+func packRealSamples(packed []complex128, samples []float64) {
+	clear(packed[(len(samples)+1)/fftRadix:])
 	for i := 0; i < len(samples); i += fftRadix {
 		var odd float64
 		if i+1 < len(samples) {
@@ -68,7 +101,6 @@ func packRealSamples(samples []float64, size int) []complex128 {
 		}
 		packed[i/fftRadix] = complex(samples[i], odd)
 	}
-	return packed
 }
 
 func fftRoots(size int) []complex128 {
@@ -135,15 +167,10 @@ func reorderBitReversedBins(packed []complex128) {
 	}
 }
 
-func applyButterflies(group, roots []complex128, stride int, inverse bool) {
-	half := len(group) / fftRadix
-	for j := range half {
-		root := roots[j*stride]
-		if inverse {
-			root = cmplx.Conj(root)
-		}
-		a, b := group[j], group[j+half]
-		group[j] = a + b
-		group[j+half] = (a - b) * root
+func applyButterflies(left, right, roots []complex128) {
+	for j, root := range roots {
+		a, b := left[j], right[j]
+		left[j] = a + b
+		right[j] = (a - b) * root
 	}
 }

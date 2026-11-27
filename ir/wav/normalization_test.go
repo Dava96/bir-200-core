@@ -2,6 +2,7 @@ package wav
 
 import (
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -42,5 +43,17 @@ func TestImpulseResponseNormalizationUndefined(t *testing.T) {
 		if err := normalizeImpulseResponse(samples); err == nil {
 			t.Errorf("expected an error for %d samples", len(samples))
 		}
+	}
+}
+
+func TestPackRealSamplesClearsReusedPadding(t *testing.T) {
+	packed := []complex128{1 + 2i, 3 + 4i, 5 + 6i, 7 + 8i}
+	packRealSamples(packed, []float64{9, 8, 7})
+	if !slices.Equal(packed, []complex128{9 + 8i, 7, 0, 0}) {
+		t.Fatalf("repacked odd input = %v", packed)
+	}
+	packRealSamples(packed, []float64{1, 2})
+	if !slices.Equal(packed, []complex128{1 + 2i, 0, 0, 0}) {
+		t.Fatalf("repacked even input = %v", packed)
 	}
 }

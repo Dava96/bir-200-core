@@ -3,7 +3,6 @@ package wav
 import (
 	"fmt"
 	"math"
-	"slices"
 )
 
 const resampleRadius = 1024
@@ -14,7 +13,7 @@ func resampleImpulseResponse(samples []float64, sourceRate int) ([]float64, erro
 	}
 	samples = samples[:min(len(samples), sourceRate/impulseWindowsPerSecond)]
 	if sourceRate == modelRate {
-		return slices.Clone(samples), nil
+		return samples, nil
 	}
 
 	ratio := float64(sourceRate) / modelRate
@@ -25,17 +24,14 @@ func resampleImpulseResponse(samples []float64, sourceRate int) ([]float64, erro
 
 func interpolateSamples(samples []float64, sourceRate, size, period int, ratio float64) []float64 {
 	out := make([]float64, size)
-	kernels := make([][]float64, min(period, size))
-	for i := range out {
-		position := float64(i) * float64(sourceRate) / modelRate
-		center := int(math.Round(position))
-		phase := i % period
-		if kernels[phase] == nil {
-			kernels[phase] = interpolationKernel(center, position)
+	kernel := make([]float64, 2*resampleRadius+1)
+	for phase := range min(period, size) {
+		firstPosition := float64(phase) * float64(sourceRate) / modelRate
+		fillInterpolationKernel(kernel, int(math.Round(firstPosition)), firstPosition)
+		for i := phase; i < size; i += period {
+			position := float64(i) * float64(sourceRate) / modelRate
+			out[i] = convolveAt(samples, int(math.Round(position)), kernel) * ratio
 		}
-
-		sum := convolveAt(samples, center, kernels[phase])
-		out[i] = sum * ratio
 	}
 	return out
 }
@@ -48,8 +44,7 @@ func resamplingPhaseCount(sourceRate int) int {
 	return modelRate / divisor
 }
 
-func interpolationKernel(center int, position float64) []float64 {
-	kernel := make([]float64, 2*resampleRadius+1)
+func fillInterpolationKernel(kernel []float64, center int, position float64) {
 	for j := range kernel {
 		x := (float64(center+j-resampleRadius) - position) * modelPi
 		kernel[j] = 1
@@ -57,7 +52,6 @@ func interpolationKernel(center int, position float64) []float64 {
 			kernel[j] = math.Sin(x) / x
 		}
 	}
-	return kernel
 }
 
 func convolveAt(samples []float64, center int, kernel []float64) float64 {
