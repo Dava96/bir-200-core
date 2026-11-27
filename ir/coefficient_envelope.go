@@ -1,0 +1,104 @@
+package ImpulseResponse
+
+import (
+	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"strings"
+
+	"github.com/Dava96/bir-200-core/ir/wav"
+)
+
+const (
+	coefficientWordCount   = wav.CoefficientWordCount
+	coefficientWordBytes   = wav.CoefficientWordBytes
+	coefficientWordNibbles = 2 * coefficientWordBytes
+	coefficientBinarySize  = coefficientWordCount * coefficientWordBytes
+	coefficientWireSize    = coefficientWordCount * coefficientWordNibbles
+	coefficientPadding     = aes.BlockSize - coefficientWireSize%aes.BlockSize
+	coefficientKey         = "\xf7\x98\x63\xc9\x53\x0d\x56\x9c\xe2\xba\xa8\x98\x7e\xd4\x75\x04"
+	coefficientIV          = "\xd0\x65\x49\x7b\x06\xbe\x5c\x52\xa8\x5f\x5b\xd6\xea\xd6\x59\x37"
+)
+
+func encryptCoefficients(words []byte) (string, error) {
+	if len(words) != coefficientBinarySize {
+		return "", fmt.Errorf("impulse response coefficients: need %d bytes, got %d", coefficientBinarySize, len(words))
+	}
+
+	payload := paddedCoefficientNibbles(words)
+	block, err := aes.NewCipher([]byte(coefficientKey))
+	if err != nil {
+		return "", err
+	}
+	cipher.NewCBCEncrypter(block, []byte(coefficientIV)).CryptBlocks(payload, payload)
+	return strings.ToUpper(hex.EncodeToString(payload)), nil
+}
+
+func (s Slot) Coefficients() ([]byte, error) {
+	encoded, err := s.EncryptedCoefficients()
+	if err != nil {
+		return nil, err
+	}
+	if len(encoded) != hex.EncodedLen(coefficientWireSize+coefficientPadding) {
+		return nil, fmt.Errorf("invalid encrypted impulse response payload length %d", len(encoded))
+	}
+	payload, err := hex.DecodeString(encoded)
+	if err != nil {
+		return nil, fmt.Errorf("invalid encrypted impulse response payload: %w", err)
+	}
+	block, err := aes.NewCipher([]byte(coefficientKey))
+	if err != nil {
+		return nil, err
+	}
+	cipher.NewCBCDecrypter(block, []byte(coefficientIV)).CryptBlocks(payload, payload)
+	if !bytes.Equal(payload[coefficientWireSize:], bytes.Repeat([]byte{coefficientPadding}, coefficientPadding)) {
+		return nil, fmt.Errorf("invalid encrypted impulse response padding")
+	}
+	return decodeCoefficientWords(payload[:coefficientWireSize])
+}
+
+func decodeCoefficientWords(payload []byte) ([]byte, error) {
+	words := make([]byte, coefficientBinarySize)
+	for i := range coefficientWordCount {
+		start := i * coefficientWordNibbles
+		word, err := readWordNibbles(payload[start:start+coefficientWordNibbles], i)
+		if err != nil {
+			return nil, err
+		}
+		binary.LittleEndian.PutUint32(words[i*coefficientWordBytes:], word)
+	}
+	return words, nil
+}
+
+func paddedCoefficientNibbles(words []byte) []byte {
+	payload := make([]byte, coefficientWireSize+coefficientPadding)
+	for i := range coefficientWordCount {
+		word := binary.LittleEndian.Uint32(words[i*coefficientWordBytes:])
+		writeWordNibbles(payload[i*coefficientWordNibbles:], word)
+	}
+	for i := coefficientWireSize; i < len(payload); i++ {
+		payload[i] = coefficientPadding
+	}
+	return payload
+}
+
+func writeWordNibbles(dst []byte, word uint32) {
+	for j := coefficientWordNibbles - 1; j >= 0; j-- {
+		dst[j] = byte(word & maxNibble)
+		word >>= nibbleBits
+	}
+}
+
+func readWordNibbles(digits []byte, i int) (uint32, error) {
+	var word uint32
+	for _, digit := range digits {
+		if digit > maxNibble {
+			return 0, fmt.Errorf("invalid impulse response coefficient digit %x in word %d", digit, i)
+		}
+		word = word<<nibbleBits | uint32(digit)
+	}
+	return word, nil
+}

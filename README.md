@@ -20,9 +20,24 @@ if err := file.MIDI.SetDestination(128, 127); err != nil {
 encoded, err := file.Encode()
 ```
 
+## User IR import
+
+`File.ImportWAV(slot, filename, wavBytes, channel)` converts a WAV and replaces the selected user IR in the in-memory backup. Slots run from 1 to 128. Use channel 0 for mono or stereo left and 1 for stereo right. To keep both sides, import them into two slots. Call `File.Encode()` to serialize the result.
+
+```go
+if err := file.ImportWAV(1, "my-cabinet.wav", wavBytes, 0); err != nil {
+    return err
+}
+encoded, err := file.Encode()
+```
+
+The importer accepts mono and stereo RIFF/WAVE at 44.1, 48 and 96 kHz with 8-, 16-, 24- or 32-bit integer PCM, or 32-bit IEEE float samples. The first channel determines the onset for both channels. Up to 500 ms after that onset contributes to the cabinet model. A silent file or a clip too short to measure the normalization band returns an error. The display name uses up to 16 characters of the filename stem, with non-ASCII characters replaced by `?`. Stereo selections add `[L]` or `[R]`. The original filename field holds up to 127 UTF-8 bytes on import.
+
+`ImpulseResponse.ConvertWAV` returns the native little-endian coefficient words for one channel. `Slot.Coefficients()` returns the same representation from an existing encrypted backup entry.
+
 ## Scope
 
 - Read and write IR-200 .alb banks while preserving unmapped data.
 - Organize parameter handling by domain, including amp, EQ, cabinet, noise suppressor, and send/return, with shared hexadecimal decoding.
 - Import and export one or more patches.
-- Reserve the IR domain for future WAV conversion and IR transfer. Preserve existing IR data during ordinary bank edits.
+- Convert a WAV channel into user IR coefficients and encode them into an IR slot. Ordinary bank edits preserve existing encrypted IR data.

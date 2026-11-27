@@ -17,12 +17,12 @@ import (
 func zeroes(n int) []string { return strings.Fields(strings.Repeat("00 ", n)) }
 func TestTablesAndFileRoundTrip(t *testing.T) {
 	f := File{
-		System:           system.Settings{"SYSTEM%PREF": zeroes(7)},
-		MIDI:             midi.ProgramMap{midi.ProgramMapKey: zeroes(256)},
-		CabinetFavorites: cabinet.Favorites{cabinet.FavoritesKey: zeroes(337)},
-		IRIndex:          ir.IndexTable{ir.IndexKey: zeroes(128)},
-		IRData:           make([]ir.Slot, 128),
-		Device:           "IR-200", FormatRevision: "0000",
+		System:               system.Settings{"SYSTEM%PREF": zeroes(7)},
+		MIDI:                 midi.ProgramMap{midi.ProgramMapKey: zeroes(256)},
+		CabinetFavorites:     cabinet.Favorites{cabinet.FavoritesKey: zeroes(337)},
+		ImpulseResponseIndex: ImpulseResponse.IndexTable{ImpulseResponse.IndexKey: zeroes(128)},
+		ImpulseResponseData:  make([]ImpulseResponse.Slot, 128),
+		Device:               "IR-200", FormatRevision: "0000",
 		extra: map[string]json.RawMessage{"future": json.RawMessage(`{"version":2}`)},
 	}
 	for program := 1; program <= 128; program++ {
@@ -60,25 +60,25 @@ func TestTablesAndFileRoundTrip(t *testing.T) {
 			t.Fatal(n)
 		}
 	}
-	var order ir.Order
-	for rotation := range ir.SlotCount {
+	var order ImpulseResponse.Order
+	for rotation := range ImpulseResponse.SlotCount {
 		for i := range order {
-			order[i] = uint8((i + rotation) % ir.SlotCount)
+			order[i] = uint8((i + rotation) % ImpulseResponse.SlotCount)
 		}
-		if err := f.IRIndex.SetOrder(order); err != nil {
+		if err := f.ImpulseResponseIndex.SetOrder(order); err != nil {
 			t.Fatal(err)
 		}
-		if got, err := f.IRIndex.Order(); err != nil || got != order {
+		if got, err := f.ImpulseResponseIndex.Order(); err != nil || got != order {
 			t.Fatal(got, err)
 		}
 	}
 	bad := order
 	bad[0] = 128
-	if f.IRIndex.SetOrder(bad) == nil {
+	if f.ImpulseResponseIndex.SetOrder(bad) == nil {
 		t.Fatal("accepted index 128")
 	}
 	bad[0] = bad[1]
-	if f.IRIndex.SetOrder(bad) == nil {
+	if f.ImpulseResponseIndex.SetOrder(bad) == nil {
 		t.Fatal("accepted duplicate")
 	}
 	if err := f.System.Set(system.AutoOff, system.AutoOffTwentyMinutes); err != nil {
@@ -107,10 +107,10 @@ func TestTablesAndFileRoundTrip(t *testing.T) {
 		t.Fatal("invalid favorite")
 	}
 }
-func TestIRSlotBoundaries(t *testing.T) {
+func TestImpulseResponseSlotBoundaries(t *testing.T) {
 	n, _ := json.Marshal(zeroes(32))
 	f, _ := json.Marshal(zeroes(260))
-	slot := ir.Slot{ir.NameKey: n, ir.FilenameKey: f, ir.CoefficientsKey: json.RawMessage(strconv.Quote("00ff"))}
+	slot := ImpulseResponse.Slot{ImpulseResponse.NameKey: n, ImpulseResponse.FilenameKey: f, ImpulseResponse.CoefficientsKey: json.RawMessage(strconv.Quote("00ff"))}
 	for _, v := range []string{"", strings.Repeat("X", 32)} {
 		if err := slot.SetName(v); err != nil {
 			t.Fatal(err)
@@ -132,8 +132,8 @@ func TestIRSlotBoundaries(t *testing.T) {
 			t.Fatal(got, err)
 		}
 	}
-	before := bytes.Clone(slot[ir.FilenameKey])
-	if slot.SetFilename(strings.Repeat("a", 129)) == nil || !bytes.Equal(before, slot[ir.FilenameKey]) {
+	before := bytes.Clone(slot[ImpulseResponse.FilenameKey])
+	if slot.SetFilename(strings.Repeat("a", 129)) == nil || !bytes.Equal(before, slot[ImpulseResponse.FilenameKey]) {
 		t.Fatal("oversize filename accepted")
 	}
 	var encoded []string
@@ -144,7 +144,7 @@ func TestIRSlotBoundaries(t *testing.T) {
 		t.Fatal(encoded[:4])
 	}
 	encoded[3] = "01"
-	slot[ir.FilenameKey], _ = json.Marshal(encoded)
+	slot[ImpulseResponse.FilenameKey], _ = json.Marshal(encoded)
 	if _, err := slot.Filename(); err == nil {
 		t.Fatal("accepted 129-byte length")
 	}
