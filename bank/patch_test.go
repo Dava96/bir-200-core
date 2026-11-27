@@ -10,6 +10,7 @@ import (
 
 	"github.com/Dava96/bir-200-core/amp"
 	"github.com/Dava96/bir-200-core/bank"
+	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
 	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
@@ -20,6 +21,9 @@ func sample() map[string][]string {
 	return map[string][]string{
 		amp.Key:     strings.Fields("01 37 31 3D 38 47 01 00 32"),
 		eq.PatchKey: {"01"}, eq.PatchKey + "_A": channel, eq.PatchKey + "_B": slices.Clone(channel),
+		cabinet.Key:         {"01", "01", "00"},
+		"PATCH%CAB_A":       {"00", "00", "00", "09", "64", "00"},
+		"PATCH%CAB_B":       {"00", "00", "00", "01", "64", "00"},
 		noisesuppressor.Key: {"1E", "1E"},
 		sendreturn.Key:      strings.Fields("00 00 06 04 06 04 00 00"),
 		"PATCH%UNMAPPED":    {"X", "01"},
@@ -31,6 +35,9 @@ func TestCompactPatch(t *testing.T) {
 	p, err := bank.DecodePatch(record)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if size := unsafe.Sizeof(cabinet.Block{}); size != uintptr(cabinet.BlockSize) {
+		t.Fatalf("cabinet occupies %d bytes", size)
 	}
 	if size := unsafe.Sizeof(amp.Block{}); size != 9 {
 		t.Fatal(size)
@@ -60,6 +67,8 @@ func TestCompactPatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	want[noisesuppressor.Key][0] = "00"
+	p.Cabinet().SetLinked(false)
+	want[cabinet.Key][0] = "00"
 	want[amp.Key][0] = "0B"
 	for _, side := range []string{"_A", "_B"} {
 		want[eq.PatchKey+side][8] = "1D"
@@ -81,6 +90,7 @@ func TestCompactPatch(t *testing.T) {
 func TestPatchPreservesUnknownValues(t *testing.T) {
 	record := sample()
 	record[noisesuppressor.Key] = []string{"ff", "1e", "extension"}
+	record[cabinet.Key] = []string{"ff", "fe", "1a", "extra"}
 	record[amp.Key][0] = "fe"
 	record[eq.PatchKey][0] = "00"
 	record[eq.PatchKey+"_A"][eq.Mode] = "FE"
@@ -116,7 +126,7 @@ func TestDecodePatchRejectsMalformedHex(t *testing.T) {
 		key    string
 		offset int
 	}{
-		{noisesuppressor.Key, 1}, {amp.Key, 5}, {eq.PatchKey, 0}, {eq.PatchKey + "_A", 21}, {eq.PatchKey + "_B", 1}, {sendreturn.Key, 6},
+		{cabinet.Key, 2}, {noisesuppressor.Key, 1}, {amp.Key, 5}, {eq.PatchKey, 0}, {eq.PatchKey + "_A", 21}, {eq.PatchKey + "_B", 1}, {sendreturn.Key, 6},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			record := sample()
@@ -165,7 +175,7 @@ func TestSystemEQBlock(t *testing.T) {
 }
 
 func TestPatchRejectsShortBlocks(t *testing.T) {
-	for _, key := range []string{noisesuppressor.Key, amp.Key, eq.PatchKey, eq.PatchKey + "_A", eq.PatchKey + "_B", sendreturn.Key} {
+	for _, key := range []string{cabinet.Key, noisesuppressor.Key, amp.Key, eq.PatchKey, eq.PatchKey + "_A", eq.PatchKey + "_B", sendreturn.Key} {
 		record := sample()
 		record[key] = record[key][:len(record[key])-1]
 		if _, err := bank.DecodePatch(record); err == nil {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Dava96/bir-200-core/amp"
+	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
 	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
@@ -18,6 +19,9 @@ func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 		return nil, err
 	}
 	if err := patch.decodeNoiseSuppressor(unprocessedBlocks); err != nil {
+		return nil, err
+	}
+	if err := patch.decodeCabinet(unprocessedBlocks); err != nil {
 		return nil, err
 	}
 	if err := patch.decodeEqualizer(unprocessedBlocks); err != nil {
@@ -50,6 +54,16 @@ func (p *Patch) decodeNoiseSuppressor(unprocessedBlocks EncodedBlocks) error {
 	}
 	p.takeBlock(unprocessedBlocks, noisesuppressor.Key, noisesuppressor.BlockSize)
 	p.noiseSuppressor = block
+	return nil
+}
+
+func (p *Patch) decodeCabinet(unprocessedBlocks EncodedBlocks) error {
+	block, err := cabinet.Decode(unprocessedBlocks[cabinet.Key])
+	if err != nil {
+		return err
+	}
+	p.takeBlock(unprocessedBlocks, cabinet.Key, cabinet.BlockSize)
+	p.cabinet = block
 	return nil
 }
 

@@ -5,12 +5,13 @@ import (
 	"slices"
 
 	"github.com/Dava96/bir-200-core/amp"
+	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/eq"
 	"github.com/Dava96/bir-200-core/noisesuppressor"
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-const knownPatchBlockCount = 6
+const knownPatchBlockCount = 7
 
 func reserve(record EncodedBlocks, key string, size int) {
 	if _, ok := record[key]; !ok {
@@ -32,6 +33,10 @@ func (p *Patch) Encode() (EncodedBlocks, error) {
 	}
 	reserve(out, noisesuppressor.Key, noisesuppressor.BlockSize)
 	if err := p.noiseSuppressor.EncodeInto(out[noisesuppressor.Key]); err != nil {
+		return nil, err
+	}
+	reserve(out, cabinet.Key, cabinet.BlockSize)
+	if err := p.cabinet.EncodeInto(out[cabinet.Key]); err != nil {
 		return nil, err
 	}
 	reserve(out, eq.PatchKey, 1)
