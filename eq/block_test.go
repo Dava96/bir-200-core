@@ -139,3 +139,36 @@ func TestEncodeValidatesAllLengthsBeforeWriting(t *testing.T) {
 		}
 	}
 }
+
+func TestEnabled(t *testing.T) {
+	data := record(eq.PatchKey)
+	data[eq.PatchKey+"_B"][eq.Enabled] = "FE"
+	block, err := eq.Decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := block.Enabled(eq.B); err == nil {
+		t.Fatal("accepted unknown switch byte")
+	}
+	if err := block.SetEnabled(eq.B, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, ch := range []eq.Channel{eq.A, eq.B} {
+		if got, err := block.Enabled(ch); err != nil || got != (ch == eq.B) {
+			t.Fatalf("unlinked channel %d: %t, %v", ch, got, err)
+		}
+	}
+	if err := block.SetLinked(true); err != nil {
+		t.Fatal(err)
+	}
+	for _, on := range []bool{true, false} {
+		if err := block.SetEnabled(eq.B, on); err != nil {
+			t.Fatal(err)
+		}
+		for _, ch := range []eq.Channel{eq.A, eq.B} {
+			if got, err := block.Enabled(ch); err != nil || got != on {
+				t.Fatalf("linked channel %d: got %t, %v; want %t", ch, got, err, on)
+			}
+		}
+	}
+}
