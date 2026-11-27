@@ -1,10 +1,7 @@
-// Package eq handles patch and global IR-200 equalizers, each with separate
-// settings for channels A and B.
 package eq
 
 import "fmt"
 
-// Block keys for the patch and system equalizers.
 const (
 	PatchKey  = "PATCH%EQ"
 	SystemKey = "SYSTEM%EQ"
@@ -12,10 +9,8 @@ const (
 	PatchKeyB = PatchKey + "_B"
 )
 
-// Channel identifies equalizer channel A or B.
 type Channel uint8
 
-// The two equalizer channels.
 const (
 	A Channel = iota
 	B
@@ -28,10 +23,7 @@ func decodeLink(raw byte) (bool, error) {
 	return raw == switchOn, nil
 }
 
-// Linked reports the stored A/B link flag.
 func (b *Block) Linked() (bool, error) { return decodeLink(b.link) }
-
-// SetLinked changes the link flag. The stored channel values stay separate.
 func (b *Block) SetLinked(linked bool) error {
 	previous, err := b.Linked()
 	if err != nil || previous == linked {
@@ -45,13 +37,11 @@ func (b *Block) SetLinked(linked bool) error {
 	return nil
 }
 
-// Enabled reports whether the equalizer on ch is on.
 func (b *Block) Enabled(ch Channel) (bool, error) {
 	value, err := b.Value(ch, Enabled)
 	return value == switchOn, err
 }
 
-// SetEnabled turns the equalizer on or off for the specified channel.
 func (b *Block) SetEnabled(ch Channel, enabled bool) error {
 	if enabled {
 		return b.Set(ch, Enabled, switchOn)

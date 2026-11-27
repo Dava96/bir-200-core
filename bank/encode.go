@@ -21,8 +21,6 @@ func reserve(record EncodedBlocks, key string, size int) {
 	}
 }
 
-// Encode creates a fresh record with the current patch settings and its preserved
-// data. The patch needs a source record from DecodePatch.
 func (p *Patch) Encode() (EncodedBlocks, error) {
 	if p.preservedBlocks == nil {
 		return nil, fmt.Errorf("patch has no source record")

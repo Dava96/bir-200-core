@@ -13,9 +13,6 @@ func (f *File) checkImpulseResponseSlot(slot int) error {
 	return nil
 }
 
-// ImportImpulseResponseCoefficients replaces the user IR at the one-based slot
-// number using little-endian coefficient words. The slot keeps any unrecognized
-// fields from its previous entry.
 func (f *File) ImportImpulseResponseCoefficients(slot int, name, filename string, coefficients []byte) error {
 	if err := f.checkImpulseResponseSlot(slot); err != nil {
 		return err
@@ -28,9 +25,6 @@ func (f *File) ImportImpulseResponseCoefficients(slot int, name, filename string
 	return nil
 }
 
-// ImportWAV converts a WAV channel and replaces the user IR at the one-based slot
-// number. Select channel 0 for mono or stereo left, and 1 for stereo right. The
-// replacement is made in memory after conversion succeeds.
 func (f *File) ImportWAV(slot int, filename string, data []byte, channel int) error {
 	if err := f.checkImpulseResponseSlot(slot); err != nil {
 		return err
@@ -55,9 +49,6 @@ func (f *File) replaceImpulseResponse(slot int, entry ImpulseResponse.Slot) {
 	f.ImpulseResponseData[slot-1] = entry
 }
 
-// SwapImpulseResponseSlots exchanges two user IR entries by their one-based slot
-// numbers. Either slot can be empty. Patch selections, favorites, and the IR order
-// are unaffected.
 func (f *File) SwapImpulseResponseSlots(first, second int) error {
 	if err := f.checkImpulseResponseSlot(first); err != nil {
 		return err

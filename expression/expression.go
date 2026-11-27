@@ -1,4 +1,3 @@
-// Package expression reads and edits patch and system expression pedal settings.
 package expression
 
 import (
@@ -8,16 +7,11 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-// Key identifies the expression settings block in an encoded patch.
 const Key = "PATCH%CTRL_EXP"
-
-// SystemKey identifies the global expression settings block.
 const SystemKey = "SYSTEM%CTRL_EXP"
 
-// Function identifies the control assigned to the expression pedal.
 type Function uint8
 
-// Available expression pedal assignments.
 const (
 	Off Function = iota
 	AmpGain
@@ -27,16 +21,13 @@ const (
 	ReturnLevel
 )
 
-// Endpoint identifies one of a function's two stored range values.
 type Endpoint uint8
 
-// The two endpoints of the pedal's control range.
 const (
 	Minimum Endpoint = iota
 	Maximum
 )
 
-// MinValue is the lowest valid range value for any expression function.
 const MinValue = 0
 
 type endpointLayout struct{ offset, width, limit int }
@@ -49,7 +40,6 @@ var layouts = [...]endpointLayout{
 	ReturnLevel: {returnOffset, nibblePair, sendreturn.MaxLevel},
 }
 
-// Function returns the parameter the pedal currently controls, or Off.
 func (b Block) Function() (Function, error) {
 	f := Function(b.data[functionOffset])
 	if f > ReturnLevel {
@@ -58,7 +48,6 @@ func (b Block) Function() (Function, error) {
 	return f, nil
 }
 
-// SetFunction changes the active assignment and keeps the stored endpoint values.
 func (b *Block) SetFunction(f Function) error {
 	if f > ReturnLevel {
 		return fmt.Errorf("unknown expression function %d", f)

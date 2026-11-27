@@ -1,6 +1,27 @@
-// Package backup reads and writes BOSS IR-200 backup files (.alb).
-// Use [Decode] to load a backup, edit its settings or stored memories,
-// and call [File.Encode] to get the updated file contents.
+// Package backup edits BOSS IR-200 backup files (.alb).
+//
+// # Editing a stored patch
+//
+// Decode the backup, edit a patch, and put it back before encoding the file.
+// For example, to rename a memory and return the updated .alb contents:
+//
+//	func renameMemory(data []byte, memory int, name string) ([]byte, error) {
+//		f, err := backup.Decode(data)
+//		if err != nil {
+//			return nil, err
+//		}
+//		p, err := f.Patch(memory)
+//		if err != nil {
+//			return nil, err
+//		}
+//		if err := p.SetName(name); err != nil {
+//			return nil, err
+//		}
+//		if err := f.SetPatch(memory, p); err != nil {
+//			return nil, err
+//		}
+//		return f.Encode()
+//	}
 package backup
 
 import (
@@ -17,28 +38,17 @@ import (
 	"github.com/Dava96/bir-200-core/system"
 )
 
-// File holds the system settings, lookup tables, user IRs, and patches in one
-// backup. It retains unrecognized top-level sections for the next encode.
 type File struct {
-	// System contains global settings, including the selected memory.
-	System system.Settings
-	// MIDI maps program changes to stored memories.
-	MIDI midi.ProgramMap
-	// CabinetFavorites contains the flags for the cabinet selection list.
-	CabinetFavorites cabinet.Favorites
-	// ImpulseResponseIndex records the order of the user IRs.
+	System               system.Settings
+	MIDI                 midi.ProgramMap
+	CabinetFavorites     cabinet.Favorites
 	ImpulseResponseIndex ImpulseResponse.IndexTable
-	// ImpulseResponseData is organized by physical slot, with slot 1 at index 0.
-	// A nil slot represents an empty entry.
-	ImpulseResponseData []ImpulseResponse.Slot
-	// UserPatch stores the encoded memories, with memory 1 at index 0.
-	UserPatch []bank.EncodedBlocks
-	// Device identifies the model recorded in the file.
-	Device string
-	// FormatRevision is the revision recorded by the backup producer.
-	FormatRevision string
-	extra          map[string]json.RawMessage
-	omitted        map[string]bool
+	ImpulseResponseData  []ImpulseResponse.Slot
+	UserPatch            []bank.EncodedBlocks
+	Device               string
+	FormatRevision       string
+	extra                map[string]json.RawMessage
+	omitted              map[string]bool
 }
 
 func (f *File) sections() map[string]any {
@@ -52,12 +62,9 @@ func decodeJSON(data []byte, dst any) error {
 	return jsonv2.Unmarshal(data, dst, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
 }
 
-// Decode parses data as an IR-200 backup. It requires the device, format
-// revision, system settings, and stored patch sections. It keeps unrecognized
-// sections for [File.Encode].
-//
-// Decode leaves the patch blocks encoded. Use [File.Patch] to decode an
-// individual memory.
+// Decode reads an IR-200 backup from data. It requires the device, format
+// revision, system settings, and stored patch sections. Individual patch
+// settings are decoded when requested through [File.Patch].
 func Decode(data []byte) (*File, error) {
 	var f File
 	if err := decodeJSON(data, &f.extra); err != nil {
@@ -87,9 +94,9 @@ func Decode(data []byte) (*File, error) {
 	return &f, nil
 }
 
-// Encode serializes the current backup to JSON. Unknown sections are written
-// back, and optional sections that were absent are still omitted if nil. The
-// output may have different whitespace and key order from the input.
+// Encode returns the updated .alb contents as JSON. It preserves unrecognized
+// top-level sections, though key order and whitespace may change. The caller
+// chooses where to save the returned bytes.
 func (f *File) Encode() ([]byte, error) {
 	sections := maps.Clone(f.extra)
 	if sections == nil {
@@ -108,10 +115,8 @@ func (f *File) Encode() ([]byte, error) {
 	return json.Marshal(sections)
 }
 
-// Patch decodes the stored patch at memory, where 1 is the first memory in the
-// backup. An out-of-range memory or a malformed patch block returns an error.
-// Changes to the returned patch take effect in the backup only after a call
-// to [File.SetPatch].
+// Patch decodes the patch at memory, where 1 is the first memory in the backup.
+// The patch is independent of the file. Call [File.SetPatch] to keep any edits.
 func (f *File) Patch(memory int) (*bank.Patch, error) {
 	if memory < 1 || memory > len(f.UserPatch) {
 		return nil, fmt.Errorf("unknown memory %d", memory)
@@ -119,9 +124,9 @@ func (f *File) Patch(memory int) (*bank.Patch, error) {
 	return bank.DecodePatch(f.UserPatch[memory-1])
 }
 
-// SetPatch replaces the stored patch at the one-based memory number. An
-// out-of-range memory, a nil patch, or an encoding failure returns an error
-// and leaves the backup unchanged.
+// SetPatch replaces the patch at the one-based memory number in the backup.
+// An out-of-range memory, a nil patch, or an encoding error leaves the backup
+// unchanged. Call [File.Encode] to get the updated .alb contents.
 func (f *File) SetPatch(memory int, patch *bank.Patch) error {
 	if memory < 1 || memory > len(f.UserPatch) || patch == nil {
 		return fmt.Errorf("invalid patch for memory %d", memory)
@@ -134,10 +139,7 @@ func (f *File) SetPatch(memory int, patch *bank.Patch) error {
 	return nil
 }
 
-// MarshalJSON serializes the backup in the same format as Encode.
 func (f File) MarshalJSON() ([]byte, error) { return f.Encode() }
-
-// UnmarshalJSON replaces the receiver with the decoded backup on success.
 func (f *File) UnmarshalJSON(data []byte) error {
 	decoded, err := Decode(data)
 	if err == nil {
@@ -146,5 +148,4 @@ func (f *File) UnmarshalJSON(data []byte) error {
 	return err
 }
 
-// UnknownSections returns the names of unrecognized top-level sections in sorted order.
 func (f *File) UnknownSections() []string { return slices.Sorted(maps.Keys(f.extra)) }

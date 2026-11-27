@@ -12,15 +12,11 @@ const (
 	timeOffset
 	toneOffset
 	levelOffset
-	// BlockSize is the number of bytes in the ambience block.
 	BlockSize
 )
 
-// Block holds the routing, type, duration, tone, and level of the reverb effect.
 type Block struct{ data [BlockSize]byte }
 
-// Decode reads the stored ambience bytes from a patch. The accessors check
-// whether individual settings are in range.
 func Decode(hexStrings []string) (Block, error) {
 	var b Block
 	if err := hexbyte.Read(Key, hexStrings, b.data[:]); err != nil {
@@ -29,8 +25,6 @@ func Decode(hexStrings []string) (Block, error) {
 	return b, nil
 }
 
-// EncodeInto copies the ambience settings into the first BlockSize entries
-// of the supplied slice.
 func (b Block) EncodeInto(hexStrings []string) error {
 	if len(hexStrings) < BlockSize {
 		return fmt.Errorf("%s: need %d hexadecimal strings, got %d", Key, BlockSize, len(hexStrings))

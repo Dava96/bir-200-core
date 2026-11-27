@@ -1,4 +1,3 @@
-// Package wav reads WAV audio and converts it into IR-200 cabinet model coefficients.
 package wav
 
 import (
@@ -28,7 +27,6 @@ const (
 	impulseWindowsPerSecond = 2
 )
 
-// File contains the supported sample format and refers to the original sample bytes.
 type File struct {
 	rate          int
 	channels      int
@@ -37,9 +35,6 @@ type File struct {
 	data          []byte
 }
 
-// Parse reads a mono or stereo RIFF/WAVE file at 44.1, 48, or 96 kHz. It accepts
-// 8-, 16-, 24-, and 32-bit integer PCM and 32-bit IEEE float samples. The result
-// references data, which must be kept unmodified while the file is in use.
 func Parse(data []byte) (File, error) {
 	chunks, err := riffChunks(data)
 	if err != nil {
@@ -151,10 +146,6 @@ func (w File) sample(offset int) (float64, error) {
 	}
 }
 
-// Convert models one zero-based channel and returns little-endian coefficient
-// words. It measures up to half a second from the onset on the first channel,
-// which keeps both stereo channels aligned. An unavailable channel, missing
-// onset, or audio that cannot be normalized returns an error.
 func (w File) Convert(channel int) ([]byte, error) {
 	if channel < 0 || channel >= w.channels {
 		return nil, fmt.Errorf("channel %d unavailable in %d-channel WAV", channel, w.channels)
@@ -186,7 +177,6 @@ func (w File) Convert(channel int) ([]byte, error) {
 	return convertSamples(samples, w.rate, start)
 }
 
-// Convert parses data and converts one zero-based channel to IR-200 coefficients.
 func Convert(data []byte, channel int) ([]byte, error) {
 	w, err := Parse(data)
 	if err != nil {
@@ -195,5 +185,4 @@ func Convert(data []byte, channel int) ([]byte, error) {
 	return w.Convert(channel)
 }
 
-// Stereo reports whether the file contains two channels.
 func (w File) Stereo() bool { return w.channels == stereoChannels }

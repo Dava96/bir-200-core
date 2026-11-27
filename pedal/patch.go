@@ -128,9 +128,9 @@ func encode(p *bank.Patch) (snapshot, error) {
 	return values, nil
 }
 
-// ReadLive returns the selected memory number and the current edit buffer,
-// including unsaved edits. It checks that the same memory is selected at both
-// ends of the read.
+// ReadLive returns the selected memory number and its current patch, including
+// unsaved edits. It returns an error if the selected memory differs between
+// the start and end of the read.
 func (s *Session) ReadLive(ctx context.Context) (int, *bank.Patch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -149,8 +149,6 @@ func (s *Session) ReadLive(ctx context.Context) (int, *bank.Patch, error) {
 	return n, p, err
 }
 
-// ReadMemory reads a stored memory from 1 to 128 without selecting it or reading
-// its temporary edit buffer.
 func (s *Session) ReadMemory(ctx context.Context, memory int) (*bank.Patch, error) {
 	if err := checkMemory(memory); err != nil {
 		return nil, err
@@ -164,17 +162,16 @@ func (s *Session) ReadMemory(ctx context.Context, memory int) (*bank.Patch, erro
 	return data.decode()
 }
 
-// EditLive applies edit to the pedal's current patch without saving it to a
-// stored memory. The pedal must have expectedMemory selected when the edit
-// begins and when each changed block is written.
+// EditLive applies edit to the current patch without saving it to pedal memory.
+// Keep expectedMemory selected throughout the edit. If edit returns an error,
+// the method returns that error before writing to the pedal. The callback runs
+// with the session locked and must not call methods on the same session.
 //
-// If edit returns an error, EditLive returns that error before writing anything
-// to the pedal. The callback runs with the session locked and must not call
-// methods on the same session.
-//
-// EditLive reads back each block it writes. An error after writes begin can
-// leave the edit buffer partially updated. Call [Session.ReadLive] before
-// retrying an edit that depends on the current values.
+// Once writes begin, an error or cancellation can leave part of the edit
+// applied. Use [Session.ReadLive] to confirm the selected memory and inspect its
+// values before retrying, using a fresh context if ctx was canceled. If you
+// were raising gain from 30 to 31, retry with 31 as the target. Adding one to
+// the value read back could apply the same change twice.
 func (s *Session) EditLive(ctx context.Context, expectedMemory int, edit func(*bank.Patch) error) error {
 	if err := checkMemory(expectedMemory); err != nil {
 		return err
@@ -205,13 +202,13 @@ func (s *Session) EditLive(ctx context.Context, expectedMemory int, edit func(*b
 	return s.apply(ctx, editBuffer, expectedMemory, before, after)
 }
 
-// SaveToMemory writes the patch's supported settings to memory 1 through 128.
-// It writes only the blocks that differ and verifies the stored settings by
-// reading them back. Cabinet selections continue to refer to IRs on the pedal.
+// SaveToMemory writes the patch's supported settings to memory 1 through 128
+// and verifies the stored settings by reading them back. Cabinet selections
+// refer to IRs already on the pedal.
 //
-// An error after writes begin can leave the memory partially updated. Retrying
-// with the same patch reads the destination again before writing the remaining
-// differences.
+// If the write is interrupted, some settings may already be saved. Retry with
+// the same destination and patch. SaveToMemory reads the memory again and
+// writes only the blocks that still differ.
 func (s *Session) SaveToMemory(ctx context.Context, memory int, p *bank.Patch) error {
 	if err := checkMemory(memory); err != nil {
 		return err

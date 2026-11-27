@@ -5,11 +5,8 @@ import (
 	"slices"
 )
 
-// Parameter identifies a per-channel EQ setting.
 type Parameter uint8
 
-// Channel settings include the enable and mode controls and the parameters for
-// both parametric and graphic equalization.
 const (
 	Enabled Parameter = iota
 	Mode
@@ -36,7 +33,6 @@ const (
 	parameterCount
 )
 
-// The two values accepted by the Mode parameter.
 const (
 	Parametric = 0
 	Graphic    = 1
@@ -101,10 +97,8 @@ func (p Parameter) encode(value float64) (byte, error) {
 	}
 }
 
-// MidBand identifies the low-mid or high-mid band of the parametric equalizer.
 type MidBand uint8
 
-// The two parametric bands with adjustable frequency and Q.
 const (
 	LowMid MidBand = iota
 	HighMid

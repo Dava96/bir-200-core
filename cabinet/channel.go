@@ -6,7 +6,6 @@ import (
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
 
-// The cabinet channel keys and level limits.
 const (
 	KeyA             = Key + "_A"
 	KeyB             = Key + "_B"
@@ -15,10 +14,8 @@ const (
 	positionsPerPage = 256
 )
 
-// Channel identifies cabinet channel A or B.
 type Channel uint8
 
-// The two cabinet channels.
 const (
 	A Channel = iota
 	B
@@ -32,13 +29,11 @@ const (
 	slotOffset
 	micLevelOffset
 	directMixOffset
-	// ChannelSize is the number of bytes in a cabinet channel record.
 	ChannelSize
 )
 
 var channelKeys = [channelCount]string{A: KeyA, B: KeyB}
 
-// Selection decodes the cabinet position for ch. The position may be reserved.
 func (b *Block) Selection(ch Channel) (Selection, error) {
 	if ch >= channelCount {
 		return 0, fmt.Errorf("invalid cabinet channel %d", ch)
@@ -59,8 +54,6 @@ func (b *Block) Selection(ch Channel) (Selection, error) {
 	return position, nil
 }
 
-// SetSelection changes the position for the specified channel. Use
-// UserImpulseResponse to translate a physical slot number into a position.
 func (b *Block) SetSelection(ch Channel, position Selection) error {
 	if !position.supported() {
 		return fmt.Errorf("unsupported cabinet position %d", position)
@@ -70,18 +63,11 @@ func (b *Block) SetSelection(ch Channel, position Selection) error {
 	return b.setChannelBytes(ch, pageHighOffset, []byte{pageHigh, pageLow, bank, slot})
 }
 
-// MicLevel returns the simulated microphone level for ch.
-func (b *Block) MicLevel(ch Channel) (uint8, error) { return b.level(ch, micLevelOffset) }
-
-// DirectMix returns the direct signal level for ch.
+func (b *Block) MicLevel(ch Channel) (uint8, error)  { return b.level(ch, micLevelOffset) }
 func (b *Block) DirectMix(ch Channel) (uint8, error) { return b.level(ch, directMixOffset) }
-
-// SetMicLevel sets the microphone level for ch on the device's 0 to 100 scale.
 func (b *Block) SetMicLevel(ch Channel, value int) error {
 	return b.setLevel(ch, micLevelOffset, value)
 }
-
-// SetDirectMix sets the amount of direct signal for ch on the device's 0 to 100 scale.
 func (b *Block) SetDirectMix(ch Channel, value int) error {
 	return b.setLevel(ch, directMixOffset, value)
 }

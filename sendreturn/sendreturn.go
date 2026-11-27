@@ -1,15 +1,11 @@
-// Package sendreturn edits the IR-200's per-patch effects loop settings.
 package sendreturn
 
 import "fmt"
 
-// Key identifies the send/return block in an encoded patch.
 const Key = "PATCH%SR"
 
-// Parameter identifies a setting in the effects loop block.
 type Parameter uint8
 
-// Loop parameters and the upper limits of the level and adjustment controls.
 const (
 	Switch       Parameter = 0
 	LoopMode     Parameter = 1
@@ -42,10 +38,7 @@ func (p Parameter) maximum() (int, error) {
 	}
 }
 
-// Enabled reports whether the loop switch is on.
 func (b *Block) Enabled() (bool, error) { v, err := b.Value(Switch); return v == 1, err }
-
-// SetEnabled enables or disables the loop.
 func (b *Block) SetEnabled(enabled bool) error {
 	if enabled {
 		return b.Set(Switch, 1)

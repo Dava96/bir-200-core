@@ -1,4 +1,3 @@
-// Package bank decodes individual IR-200 memories and encodes edited patches.
 package bank
 
 import (
@@ -13,14 +12,8 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-// EncodedBlocks maps device block keys to slices of hexadecimal byte strings.
 type EncodedBlocks map[string][]string
 
-// A Patch is an editable IR-200 memory. Use [DecodePatch] to obtain one.
-// The zero value cannot be encoded.
-//
-// The block accessors return pointers into the patch. Changes made through
-// those pointers are included in the next call to [Patch.Encode].
 type Patch struct {
 	name                       [NameSize]byte
 	input                      [1]byte
@@ -36,35 +29,16 @@ type Patch struct {
 	preservedBlocks            EncodedBlocks
 }
 
-// ExpressionPedal returns the patch's expression pedal settings.
 func (p *Patch) ExpressionPedal() *expression.Block { return &p.expressionPedal }
+func (p *Patch) Ambience() *ambience.Block          { return &p.ambience }
+func (p *Patch) Cabinet() *cabinet.Block            { return &p.cabinet }
+func (p *Patch) Amp() *amp.Block                    { return &p.amplifier }
+func (p *Patch) EQ() *eq.Block                      { return &p.equalizer }
+func (p *Patch) SendReturn() *sendreturn.Block      { return &p.effectsLoop }
 
-// Ambience returns the patch's reverb settings.
-func (p *Patch) Ambience() *ambience.Block { return &p.ambience }
-
-// Cabinet returns the cabinet settings for both outputs.
-func (p *Patch) Cabinet() *cabinet.Block { return &p.cabinet }
-
-// Amp returns the amplifier settings.
-func (p *Patch) Amp() *amp.Block { return &p.amplifier }
-
-// EQ returns the patch equalizer settings for both outputs.
-func (p *Patch) EQ() *eq.Block { return &p.equalizer }
-
-// SendReturn returns the patch's effects loop settings.
-func (p *Patch) SendReturn() *sendreturn.Block { return &p.effectsLoop }
-
-// NoiseSuppressor returns the patch's noise gate settings.
 func (p *Patch) NoiseSuppressor() *noisesuppressor.Block { return &p.noiseSuppressor }
 
-// OnboardDown returns the assignment for the built-in down footswitch.
 func (p *Patch) OnboardDown() *onboardfootswitch.Block { return &p.onboardDown }
-
-// OnboardUp returns the assignment for the built-in up footswitch.
-func (p *Patch) OnboardUp() *onboardfootswitch.Block { return &p.onboardUp }
-
-// ExternalCTL1 returns the assignment for external control 1.
-func (p *Patch) ExternalCTL1() *externalctl.Block { return &p.externalCTL1 }
-
-// ExternalCTL2 returns the assignment for external control 2.
-func (p *Patch) ExternalCTL2() *externalctl.Block { return &p.externalCTL2 }
+func (p *Patch) OnboardUp() *onboardfootswitch.Block   { return &p.onboardUp }
+func (p *Patch) ExternalCTL1() *externalctl.Block      { return &p.externalCTL1 }
+func (p *Patch) ExternalCTL2() *externalctl.Block      { return &p.externalCTL2 }
