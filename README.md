@@ -20,8 +20,6 @@ if err := file.MIDI.SetDestination(128, 127); err != nil {
 encoded, err := file.Encode()
 ```
 
-The [format map](docs/alb-format.md) lists block offsets, parameter ranges, and hardware observations.
-
 ## Scope
 
 - Read and write IR-200 .alb banks while preserving unmapped data.
