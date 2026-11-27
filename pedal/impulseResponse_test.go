@@ -7,10 +7,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Dava96/bir-200-core/ir"
+	"github.com/Dava96/bir-200-core/ImpulseResponse"
 )
 
-type irTestPort struct {
+type impulseResponseTestPort struct {
 	fakePort
 	in                 *fakeIn
 	memory             []byte
@@ -20,7 +20,7 @@ type irTestPort struct {
 	trimFilenameWrites bool
 }
 
-func (p *irTestPort) Send(msg []byte) error {
+func (p *impulseResponseTestPort) Send(msg []byte) error {
 	const addressOffset = 9
 	const payloadOffset = 13
 	n := 0
@@ -52,27 +52,27 @@ func (p *irTestPort) Send(msg []byte) error {
 	return nil
 }
 
-func (p *irTestPort) filenameWrite(pos int, chunk []byte) []byte {
-	offset := pos % irSlotStride
-	if offset < irFileOffset || offset >= irCoefficientOffset {
+func (p *impulseResponseTestPort) filenameWrite(pos int, chunk []byte) []byte {
+	offset := pos % impulseResponseSlotStride
+	if offset < impulseResponseFileOffset || offset >= impulseResponseCoefficientOffset {
 		return chunk
 	}
-	start := pos - offset + irFileOffset
+	start := pos - offset + impulseResponseFileOffset
 	digits := p.memory[start : start+filenameLengthWidth]
-	if offset == irFileOffset {
+	if offset == impulseResponseFileOffset {
 		digits = chunk[:filenameLengthWidth]
 	}
 	length := 0
 	for _, digit := range digits {
 		length = length*filenameLengthRadix + int(digit)
 	}
-	end := irFileOffset + filenameLengthWidth + length*2
+	end := impulseResponseFileOffset + filenameLengthWidth + length*2
 	return chunk[:min(len(chunk), max(0, end-offset))]
 }
 
 func TestIRUpload(t *testing.T) {
 	in := new(fakeIn)
-	out := &irTestPort{in: in, base: 0x69*128*128*128 + 0x7e*128*128, memory: make([]byte, 32+260+26832)}
+	out := &impulseResponseTestPort{in: in, base: 0x69*128*128*128 + 0x7e*128*128, memory: make([]byte, 32+260+26832)}
 	s, err := Open(in, out)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +137,7 @@ func TestIRUpload(t *testing.T) {
 }
 
 type swapTestPort struct {
-	*irTestPort
+	*impulseResponseTestPort
 	failAddress  address
 	disconnected bool
 }
@@ -150,12 +150,12 @@ func (p *swapTestPort) Send(msg []byte) error {
 		p.disconnected = true
 		return errors.New("disconnected")
 	}
-	return p.irTestPort.Send(msg)
+	return p.impulseResponseTestPort.Send(msg)
 }
 
 func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
 	in := new(fakeIn)
-	device := &swapTestPort{irTestPort: &irTestPort{in: in, base: irBase, memory: make([]byte, irSlotStride*2), trimFilenameWrites: true}}
+	device := &swapTestPort{impulseResponseTestPort: &impulseResponseTestPort{in: in, base: impulseResponseBase, memory: make([]byte, impulseResponseSlotStride*2), trimFilenameWrites: true}}
 	s, err := Open(in, device)
 	if err != nil {
 		t.Fatal(err)
@@ -166,10 +166,10 @@ func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
 		}
 	}()
 	device.memory[0] = 'A'
-	device.memory[irFileOffset+3] = 1
-	device.memory[irFileOffset+4] = 7
-	device.memory[irCoefficientOffset-1] = 3
-	device.memory[irCoefficientOffset+ImpulseResponse.WireCoefficientSize-1] = 1
+	device.memory[impulseResponseFileOffset+3] = 1
+	device.memory[impulseResponseFileOffset+4] = 7
+	device.memory[impulseResponseCoefficientOffset-1] = 3
+	device.memory[impulseResponseCoefficientOffset+ImpulseResponse.WireCoefficientSize-1] = 1
 	orig := bytes.Clone(device.memory)
 	ctx := context.Background()
 	for _, pair := range [][2]int{{0, 2}, {1, 129}} {
@@ -183,13 +183,13 @@ func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
 	if err := s.SwapIRSlots(ctx, 1, 2); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(device.memory[:irSlotStride], orig[irSlotStride:]) || !bytes.Equal(device.memory[irSlotStride:], orig[:irSlotStride]) {
+	if !bytes.Equal(device.memory[:impulseResponseSlotStride], orig[impulseResponseSlotStride:]) || !bytes.Equal(device.memory[impulseResponseSlotStride:], orig[:impulseResponseSlotStride]) {
 		t.Fatal("slot data not exchanged")
 	}
 	swapped := bytes.Clone(device.memory)
-	device.failAddress = irAddress(2, irCoefficientOffset)
+	device.failAddress = impulseResponseAddress(2, impulseResponseCoefficientOffset)
 	err = s.SwapIRSlots(ctx, 1, 2)
-	var recovery *IRSwapRecoveryError
+	var recovery *ImpulseResponseSwapRecoveryError
 	if !errors.As(err, &recovery) {
 		t.Fatal("missing recovery snapshots", err)
 	}

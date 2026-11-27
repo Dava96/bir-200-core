@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Dava96/bir-200-core/ir/wav"
+	"github.com/Dava96/bir-200-core/ImpulseResponse/wav"
 )
 
 const (

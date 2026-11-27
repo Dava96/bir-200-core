@@ -5,23 +5,23 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Dava96/bir-200-core/ImpulseResponse"
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
-	"github.com/Dava96/bir-200-core/ir"
 )
 
 const (
-	midiDigitBits        = 7
-	irBase               = 0x68 << ((len(address{}) - 1) * midiDigitBits)
-	irSlotStride         = 1 << 15
-	irFileOffset         = ImpulseResponse.NameSize
-	filenameLengthWidth  = 4
-	filenameLengthRadix  = 16
-	irFilenameRecordSize = filenameLengthWidth + ImpulseResponse.MaxFilenameBytes*hexbyte.PairWidth
-	irCoefficientOffset  = irFileOffset + irFilenameRecordSize
+	midiDigitBits                     = 7
+	impulseResponseBase               = 0x68 << ((len(address{}) - 1) * midiDigitBits)
+	impulseResponseSlotStride         = 1 << 15
+	impulseResponseFileOffset         = ImpulseResponse.NameSize
+	filenameLengthWidth               = 4
+	filenameLengthRadix               = 16
+	impulseResponseFilenameRecordSize = filenameLengthWidth + ImpulseResponse.MaxFilenameBytes*hexbyte.PairWidth
+	impulseResponseCoefficientOffset  = impulseResponseFileOffset + impulseResponseFilenameRecordSize
 )
 
-func irAddress(slot, offset int) address {
-	n := irBase + (slot-1)*irSlotStride + offset
+func impulseResponseAddress(slot, offset int) address {
+	n := impulseResponseBase + (slot-1)*impulseResponseSlotStride + offset
 	var a address
 	for i := len(a) - 1; i >= 0; i-- {
 		a[i] = byte(n & midiMask)
@@ -53,20 +53,20 @@ func (s *Session) ImportWAV(ctx context.Context, slot int, filename string, data
 	return s.writeIR(ctx, slot, record)
 }
 
-func wavIRRecord(w *ImpulseResponse.WAVImport) (irRecord, error) {
+func wavIRRecord(w *ImpulseResponse.WAVImport) (impulseResponseRecord, error) {
 	coefficients, err := w.WireCoefficients()
 	if err != nil {
-		return irRecord{}, err
+		return impulseResponseRecord{}, err
 	}
 	name := bytes.Repeat([]byte{' '}, ImpulseResponse.NameSize)
 	copy(name, w.Name)
-	filename := make([]byte, irFilenameRecordSize)
+	filename := make([]byte, impulseResponseFilenameRecordSize)
 	setIRFilenameLength(filename, len(w.Filename))
 	for i := range len(w.Filename) {
 		pos := filenameLengthWidth + i*hexbyte.PairWidth
 		filename[pos], filename[pos+1] = hexbyte.SplitNibbles(w.Filename[i])
 	}
-	return irRecord{name: name, file: filename, coef: coefficients}, nil
+	return impulseResponseRecord{name: name, file: filename, coef: coefficients}, nil
 }
 
 func setIRFilenameLength(record []byte, length int) {
@@ -77,18 +77,18 @@ func setIRFilenameLength(record []byte, length int) {
 	}
 }
 
-type irRecord struct{ name, file, coef []byte }
+type impulseResponseRecord struct{ name, file, coef []byte }
 
-type irSection struct {
+type impulseResponseSection struct {
 	offset int
 	data   []byte
 }
 
-func (r irRecord) sections() [3]irSection {
-	return [...]irSection{{0, r.name}, {irFileOffset, r.file}, {irCoefficientOffset, r.coef}}
+func (r impulseResponseRecord) sections() [3]impulseResponseSection {
+	return [...]impulseResponseSection{{0, r.name}, {impulseResponseFileOffset, r.file}, {impulseResponseCoefficientOffset, r.coef}}
 }
 
-func (r irRecord) equal(other irRecord) bool {
+func (r impulseResponseRecord) equal(other impulseResponseRecord) bool {
 	return bytes.Equal(r.name, other.name) && bytes.Equal(r.file, other.file) && bytes.Equal(r.coef, other.coef)
 }
 
@@ -99,7 +99,7 @@ func validIRSlot(n int) error {
 	return nil
 }
 
-func (r irRecord) usedFilenameBytes() (int, error) {
+func (r impulseResponseRecord) usedFilenameBytes() (int, error) {
 	length := 0
 	for _, n := range r.file[:filenameLengthWidth] {
 		if n >= filenameLengthRadix {
@@ -113,7 +113,7 @@ func (r irRecord) usedFilenameBytes() (int, error) {
 	return filenameLengthWidth + length*hexbyte.PairWidth, nil
 }
 
-func (r irRecord) withFullFilenameLength() irRecord {
+func (r impulseResponseRecord) withFullFilenameLength() impulseResponseRecord {
 	r.file = bytes.Clone(r.file)
 	setIRFilenameLength(r.file, ImpulseResponse.MaxFilenameBytes)
 	return r

@@ -3,7 +3,7 @@ package backup
 import (
 	"fmt"
 
-	"github.com/Dava96/bir-200-core/ir"
+	"github.com/Dava96/bir-200-core/ImpulseResponse"
 )
 
 func (f *File) checkImpulseResponseSlot(slot int) error {

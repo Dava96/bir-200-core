@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Dava96/bir-200-core/ir"
+	"github.com/Dava96/bir-200-core/ImpulseResponse"
 )
 
 func stereoImpulseResponseFixture() []byte {

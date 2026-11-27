@@ -66,7 +66,7 @@ Call `session.SwapIRSlots(ctx, first, second)` with slot numbers 1–128. It rea
 The device receives multiple writes. After an interrupted swap, the session attempts to restore the original records. If recovery also fails, retain the returned error, reconnect the same pedal and restore the snapshots before making further changes to those slots:
 
 ```go
-var recovery *pedal.IRSwapRecoveryError
+var recovery *pedal.ImpulseResponseSwapRecoveryError
 if errors.As(err, &recovery) {
     return recovery.Restore(ctx, reconnectedSession)
 }

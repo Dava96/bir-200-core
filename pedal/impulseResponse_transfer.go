@@ -6,19 +6,19 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Dava96/bir-200-core/ir"
+	"github.com/Dava96/bir-200-core/ImpulseResponse"
 )
 
 const (
-	irReadChunk   = 120
-	irWriteChunk  = 240
-	irPacketDelay = 8 * time.Millisecond
+	impulseResponseReadChunk   = 120
+	impulseResponseWriteChunk  = 240
+	impulseResponsePacketDelay = 8 * time.Millisecond
 )
 
-func (s *Session) readIRSection(ctx context.Context, slot int, section irSection) error {
-	for i := 0; i < len(section.data); i += irReadChunk {
-		end := min(i+irReadChunk, len(section.data))
-		data, err := s.read(ctx, irAddress(slot, section.offset+i), end-i)
+func (s *Session) readIRSection(ctx context.Context, slot int, section impulseResponseSection) error {
+	for i := 0; i < len(section.data); i += impulseResponseReadChunk {
+		end := min(i+impulseResponseReadChunk, len(section.data))
+		data, err := s.read(ctx, impulseResponseAddress(slot, section.offset+i), end-i)
 		if err != nil {
 			return fmt.Errorf("read IR slot %d: %w", slot, err)
 		}
@@ -27,22 +27,22 @@ func (s *Session) readIRSection(ctx context.Context, slot int, section irSection
 	return nil
 }
 
-func (s *Session) readIR(ctx context.Context, slot int) (irRecord, error) {
-	r := irRecord{
+func (s *Session) readIR(ctx context.Context, slot int) (impulseResponseRecord, error) {
+	r := impulseResponseRecord{
 		name: make([]byte, ImpulseResponse.NameSize),
-		file: make([]byte, irFilenameRecordSize),
+		file: make([]byte, impulseResponseFilenameRecordSize),
 		coef: make([]byte, ImpulseResponse.WireCoefficientSize),
 	}
 	for _, section := range r.sections() {
 		if err := s.readIRSection(ctx, slot, section); err != nil {
-			return irRecord{}, err
+			return impulseResponseRecord{}, err
 		}
 	}
 	_, err := r.usedFilenameBytes()
 	return r, err
 }
 
-func (s *Session) writeIR(ctx context.Context, slot int, record irRecord) error {
+func (s *Session) writeIR(ctx context.Context, slot int, record impulseResponseRecord) error {
 	filenameEnd, err := record.usedFilenameBytes()
 	if err != nil {
 		return err
@@ -66,10 +66,10 @@ func (s *Session) writeIR(ctx context.Context, slot int, record irRecord) error 
 	return nil
 }
 
-func (s *Session) writeIRSection(ctx context.Context, slot int, section irSection) error {
-	for i := 0; i < len(section.data); i += irWriteChunk {
-		end := min(i+irWriteChunk, len(section.data))
-		a := irAddress(slot, section.offset+i)
+func (s *Session) writeIRSection(ctx context.Context, slot int, section impulseResponseSection) error {
+	for i := 0; i < len(section.data); i += impulseResponseWriteChunk {
+		end := min(i+impulseResponseWriteChunk, len(section.data))
+		a := impulseResponseAddress(slot, section.offset+i)
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -79,16 +79,16 @@ func (s *Session) writeIRSection(ctx context.Context, slot int, section irSectio
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(irPacketDelay):
+		case <-time.After(impulseResponsePacketDelay):
 		}
 	}
 	return nil
 }
 
-func (s *Session) verifyIRSection(ctx context.Context, slot int, section irSection) error {
-	for i := 0; i < len(section.data); i += irReadChunk {
-		end := min(i+irReadChunk, len(section.data))
-		a := irAddress(slot, section.offset+i)
+func (s *Session) verifyIRSection(ctx context.Context, slot int, section impulseResponseSection) error {
+	for i := 0; i < len(section.data); i += impulseResponseReadChunk {
+		end := min(i+impulseResponseReadChunk, len(section.data))
+		a := impulseResponseAddress(slot, section.offset+i)
 		got, err := s.read(ctx, a, end-i)
 		if err != nil {
 			return fmt.Errorf("verify IR slot %d: %w", slot, err)
@@ -100,9 +100,9 @@ func (s *Session) verifyIRSection(ctx context.Context, slot int, section irSecti
 	return nil
 }
 
-func (s *Session) replaceIR(ctx context.Context, slot int, want irRecord) error {
+func (s *Session) replaceIR(ctx context.Context, slot int, want impulseResponseRecord) error {
 	current := make([]byte, len(want.file))
-	filename := irSection{offset: irFileOffset, data: current}
+	filename := impulseResponseSection{offset: impulseResponseFileOffset, data: current}
 	if err := s.readIRSection(ctx, slot, filename); err != nil {
 		return err
 	}

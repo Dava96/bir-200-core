@@ -7,25 +7,25 @@ import (
 	"time"
 )
 
-const irRecoveryTimeout = time.Minute
+const impulseResponseRecoveryTimeout = time.Minute
 
 type savedIR struct {
 	slot   int
-	record irRecord
+	record impulseResponseRecord
 }
 
-type IRSwapRecoveryError struct {
+type ImpulseResponseSwapRecoveryError struct {
 	cause    error
 	original []savedIR
 }
 
-func (e *IRSwapRecoveryError) Error() string {
+func (e *ImpulseResponseSwapRecoveryError) Error() string {
 	return fmt.Sprintf("IR swap recovery incomplete: %v", e.cause)
 }
 
-func (e *IRSwapRecoveryError) Unwrap() error { return e.cause }
+func (e *ImpulseResponseSwapRecoveryError) Unwrap() error { return e.cause }
 
-func (e *IRSwapRecoveryError) Restore(ctx context.Context, s *Session) error {
+func (e *ImpulseResponseSwapRecoveryError) Restore(ctx context.Context, s *Session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.restoreIRSlots(ctx, e.original)
@@ -65,7 +65,7 @@ func (s *Session) SwapIRSlots(ctx context.Context, first, second int) error {
 		return nil
 	}
 	original := []savedIR{{first, a}, {second, b}}
-	for i, record := range []irRecord{b, a} {
+	for i, record := range []impulseResponseRecord{b, a} {
 		if err := s.replaceIR(ctx, original[i].slot, record); err != nil {
 			return s.recoverIRSwap(ctx, err, original[:i+1])
 		}
@@ -74,10 +74,10 @@ func (s *Session) SwapIRSlots(ctx context.Context, first, second int) error {
 }
 
 func (s *Session) recoverIRSwap(ctx context.Context, cause error, touched []savedIR) error {
-	recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), irRecoveryTimeout)
+	recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), impulseResponseRecoveryTimeout)
 	defer cancel()
 	if err := s.restoreIRSlots(recovery, touched); err != nil {
-		return &IRSwapRecoveryError{cause: errors.Join(cause, err), original: touched}
+		return &ImpulseResponseSwapRecoveryError{cause: errors.Join(cause, err), original: touched}
 	}
 	return fmt.Errorf("IR swap failed; originals restored: %w", cause)
 }
