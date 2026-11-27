@@ -58,3 +58,18 @@ err := session.ImportWAV(ctx, 128, "my-cab.wav", wavBytes, 0)
 ```
 
 The destination is 1–128. Channel 0 selects mono or stereo left, and 1 selects stereo right. This replaces the destination IR, including the sound used by any patch referencing that slot. After transfer, the session reads the display name, filename and all coefficient bytes back from the device. On cancellation, disconnection or a verification error, the slot may be partially updated. Reconnect and repeat the complete import to recover it. Use the patch cabinet selection separately to audition the slot.
+
+## Swap two user IR slots
+
+Call `session.SwapIRSlots(ctx, first, second)` with slot numbers 1–128. It reads the two slot records, exchanges their names, filename records and coefficients, and verifies the writes. Swapping with an empty slot moves the IR. Patches and favorites keep their slot numbers.
+
+The device receives multiple writes. After an interrupted swap, the session attempts to restore the original records. If recovery also fails, retain the returned error, reconnect the same pedal and restore the snapshots before making further changes to those slots:
+
+```go
+var recovery *pedal.IRSwapRecoveryError
+if errors.As(err, &recovery) {
+    return recovery.Restore(ctx, reconnectedSession)
+}
+```
+
+Recovery snapshots live in the error object in application memory. Keep a backup if recovery must survive closing the application.

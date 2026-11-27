@@ -48,3 +48,15 @@ func (f *File) replaceIR(slot int, entry ir.Slot) {
 	}
 	f.IRData[slot-1] = entry
 }
+func (f *File) SwapIRSlots(first, second int) error {
+	if err := f.checkIRSlot(first); err != nil {
+		return err
+	}
+	if err := f.checkIRSlot(second); err != nil {
+		return err
+	}
+	if f.IRData != nil {
+		f.IRData[first-1], f.IRData[second-1] = f.IRData[second-1], f.IRData[first-1]
+	}
+	return nil
+}

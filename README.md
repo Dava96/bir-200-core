@@ -37,6 +37,8 @@ The importer accepts mono and stereo RIFF/WAVE at 44.1, 48 and 96 kHz with 8-, 1
 
 `ir.ConvertWAV` returns the native little-endian coefficient words for one channel. `Slot.Coefficients()` returns the same representation from an existing encrypted backup entry.
 
+Use `file.SwapIRSlots(first, second)` to exchange two complete user IR entries in the backup, then call `file.Encode()`. An empty slot can be either endpoint. Patches and cabinet favorites continue to reference their existing slot numbers.
+
 ## Scope
 
 - Read and write IR-200 .alb banks while preserving unmapped data.

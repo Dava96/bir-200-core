@@ -110,3 +110,33 @@ func TestImportIntoLegacyBackup(t *testing.T) {
 		t.Fatal("legacy IR slot table", err)
 	}
 }
+func TestSwapIRSlots(t *testing.T) {
+	original := File{IRData: make([]ir.Slot, ir.SlotCount)}
+	a := ir.Slot{"future": json.RawMessage(`"a"`)}
+	b := ir.Slot{"future": json.RawMessage(`"b"`)}
+	original.IRData[0], original.IRData[127] = a, b
+	if err := original.SwapIRSlots(1, 128); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(original.IRData[0], b) || !reflect.DeepEqual(original.IRData[127], a) {
+		t.Fatal("populated records not exchanged")
+	}
+	if err := original.SwapIRSlots(128, 2); err != nil {
+		t.Fatal(err)
+	}
+	if original.IRData[127] != nil || !reflect.DeepEqual(original.IRData[1], a) {
+		t.Fatal("empty slot not exchanged")
+	}
+	for _, pair := range [][2]int{{1, 129}, {0, 2}} {
+		if original.SwapIRSlots(pair[0], pair[1]) == nil {
+			t.Fatal(pair)
+		}
+	}
+	if err := original.SwapIRSlots(2, 2); err != nil || !reflect.DeepEqual(original.IRData[1], a) {
+		t.Fatal(err)
+	}
+	var old File
+	if err := old.SwapIRSlots(1, 128); err != nil || old.IRData != nil {
+		t.Fatal("absent table was altered", err)
+	}
+}

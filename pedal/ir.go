@@ -16,6 +16,7 @@ const (
 	irSlotStride        = 1 << 15
 	irFileOffset        = ir.NameSize
 	filenameLengthWidth = 4
+	filenameLengthRadix = 16
 	irCoefficientOffset = irFileOffset + filenameLengthWidth + ir.MaxFilenameBytes*hexbyte.PairWidth
 	irReadChunk         = 120
 	irWriteChunk        = 240
@@ -33,8 +34,8 @@ func irAddress(slot, offset int) address {
 }
 
 func (s *Session) ImportWAV(ctx context.Context, slot int, filename string, data []byte, channel int) error {
-	if slot < 1 || slot > ir.SlotCount {
-		return fmt.Errorf("user IR slot %d outside 1..%d", slot, ir.SlotCount)
+	if err := validIRSlot(slot); err != nil {
+		return err
 	}
 	if err := ctx.Err(); err != nil {
 		return err
@@ -60,10 +61,47 @@ func (s *Session) ImportWAV(ctx context.Context, slot int, filename string, data
 	if s.stop == nil {
 		return fmt.Errorf("closed IR-200 session")
 	}
-	records := []struct {
-		offset int
-		data   []byte
-	}{{0, name}, {irFileOffset, file}, {irCoefficientOffset, coef}}
+	return s.writeIR(ctx, slot, irRecord{name, file, coef})
+}
+
+type irRecord struct{ name, file, coef []byte }
+
+type irSection struct {
+	offset int
+	data   []byte
+}
+
+func (r irRecord) sections() []irSection {
+	return []irSection{{0, r.name}, {irFileOffset, r.file}, {irCoefficientOffset, r.coef}}
+}
+
+func validIRSlot(n int) error {
+	if n < 1 || n > ir.SlotCount {
+		return fmt.Errorf("user IR slot %d outside 1..%d", n, ir.SlotCount)
+	}
+	return nil
+}
+
+func (r irRecord) filenameSize() (int, error) {
+	length := 0
+	for _, n := range r.file[:filenameLengthWidth] {
+		if n >= filenameLengthRadix {
+			return 0, fmt.Errorf("invalid IR filename length nibble %02x", n)
+		}
+		length = length*filenameLengthRadix + int(n)
+	}
+	if length > ir.MaxFilenameBytes {
+		return 0, fmt.Errorf("invalid IR filename length %d", length)
+	}
+	return length, nil
+}
+
+func (s *Session) writeIR(ctx context.Context, slot int, r irRecord) error {
+	size, err := r.filenameSize()
+	if err != nil {
+		return err
+	}
+	records := r.sections()
 	for _, record := range records {
 		for i := 0; i < len(record.data); i += irWriteChunk {
 			end := min(i+irWriteChunk, len(record.data))
@@ -88,7 +126,7 @@ func (s *Session) ImportWAV(ctx context.Context, slot int, filename string, data
 	}
 	for _, record := range records {
 		if record.offset == irFileOffset {
-			record.data = record.data[:filenameLengthWidth+len(w.Filename)*hexbyte.PairWidth]
+			record.data = record.data[:filenameLengthWidth+size*hexbyte.PairWidth]
 		}
 		for i := 0; i < len(record.data); i += irReadChunk {
 			end := min(i+irReadChunk, len(record.data))

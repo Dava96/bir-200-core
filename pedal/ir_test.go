@@ -112,3 +112,73 @@ func TestIRUpload(t *testing.T) {
 		t.Fatal("accepted corrupt readback")
 	}
 }
+
+type swapTestPort struct {
+	*irTestPort
+	failAddress  address
+	disconnected bool
+}
+
+func (p *swapTestPort) Send(msg []byte) error {
+	if p.disconnected {
+		return errors.New("disconnected")
+	}
+	if msg[8] == setData && address(msg[9:13]) == p.failAddress {
+		p.disconnected = true
+		return errors.New("disconnected")
+	}
+	return p.irTestPort.Send(msg)
+}
+
+func TestPedalSwapIRSlotsAndRecovery(t *testing.T) {
+	in := new(fakeIn)
+	device := &swapTestPort{irTestPort: &irTestPort{in: in, base: irBase, memory: make([]byte, irSlotStride*2)}}
+	s, err := Open(in, device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for i := range 2 {
+		rec := device.memory[i*irSlotStride:]
+		rec[0] = byte('A' + i)
+		rec[irFileOffset+3] = 1
+		rec[irFileOffset+4] = 7
+		rec[irFileOffset+5] = byte(i)
+		rec[irCoefficientOffset+ir.WireCoefficientSize-1] = byte(i + 1)
+	}
+	orig := bytes.Clone(device.memory)
+	ctx := context.Background()
+	for _, pair := range [][2]int{{0, 2}, {1, 129}} {
+		if s.SwapIRSlots(ctx, pair[0], pair[1]) == nil {
+			t.Fatal(pair)
+		}
+	}
+	if err := s.SwapIRSlots(ctx, 1, 1); err != nil || device.writes != 0 {
+		t.Fatal(err)
+	}
+	if err := s.SwapIRSlots(ctx, 1, 2); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(device.memory[:irSlotStride], orig[irSlotStride:]) || !bytes.Equal(device.memory[irSlotStride:], orig[:irSlotStride]) {
+		t.Fatal("slot data not exchanged")
+	}
+	swapped := bytes.Clone(device.memory)
+	device.failAddress = irAddress(2, irCoefficientOffset)
+	err = s.SwapIRSlots(ctx, 1, 2)
+	var recovery *IRSwapRecoveryError
+	if !errors.As(err, &recovery) {
+		t.Fatal("missing recovery snapshots", err)
+	}
+	device.disconnected = false
+	device.failAddress = address{}
+	if err := recovery.Restore(ctx, s); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(swapped, device.memory) {
+		t.Fatal("failed swap lost original IR data")
+	}
+}

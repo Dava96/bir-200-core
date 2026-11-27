@@ -15,8 +15,8 @@ const (
 	coefficientWordBytes   = 4
 	coefficientWordNibbles = 2 * coefficientWordBytes
 	coefficientBinarySize  = coefficientWordCount * coefficientWordBytes
-	coefficientWireSize    = coefficientWordCount * coefficientWordNibbles
-	coefficientPadding     = aes.BlockSize - coefficientWireSize%aes.BlockSize
+	WireCoefficientSize    = coefficientWordCount * coefficientWordNibbles
+	coefficientPadding     = aes.BlockSize - WireCoefficientSize%aes.BlockSize
 	coefficientKey         = "\xf7\x98\x63\xc9\x53\x0d\x56\x9c\xe2\xba\xa8\x98\x7e\xd4\x75\x04"
 	coefficientIV          = "\xd0\x65\x49\x7b\x06\xbe\x5c\x52\xa8\x5f\x5b\xd6\xea\xd6\x59\x37"
 )
@@ -26,7 +26,7 @@ func wireCoefficients(words []byte) ([]byte, error) {
 		return nil, fmt.Errorf("IR coefficients: need %d bytes, got %d", coefficientBinarySize, len(words))
 	}
 
-	payload := make([]byte, coefficientWireSize, coefficientWireSize+coefficientPadding)
+	payload := make([]byte, WireCoefficientSize, WireCoefficientSize+coefficientPadding)
 	for i := range coefficientWordCount {
 		word := binary.LittleEndian.Uint32(words[i*coefficientWordBytes:])
 		for j := coefficientWordNibbles - 1; j >= 0; j-- {
@@ -42,8 +42,8 @@ func encryptCoefficients(words []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	payload = payload[:coefficientWireSize+coefficientPadding]
-	for i := coefficientWireSize; i < len(payload); i++ {
+	payload = payload[:WireCoefficientSize+coefficientPadding]
+	for i := WireCoefficientSize; i < len(payload); i++ {
 		payload[i] = coefficientPadding
 	}
 	block, err := aes.NewCipher([]byte(coefficientKey))
@@ -59,7 +59,7 @@ func (s Slot) Coefficients() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(encoded) != hex.EncodedLen(coefficientWireSize+coefficientPadding) {
+	if len(encoded) != hex.EncodedLen(WireCoefficientSize+coefficientPadding) {
 		return nil, fmt.Errorf("invalid encrypted IR payload length %d", len(encoded))
 	}
 	payload, err := hex.DecodeString(encoded)
@@ -71,7 +71,7 @@ func (s Slot) Coefficients() ([]byte, error) {
 		return nil, err
 	}
 	cipher.NewCBCDecrypter(block, []byte(coefficientIV)).CryptBlocks(payload, payload)
-	if !bytes.Equal(payload[coefficientWireSize:], bytes.Repeat([]byte{coefficientPadding}, coefficientPadding)) {
+	if !bytes.Equal(payload[WireCoefficientSize:], bytes.Repeat([]byte{coefficientPadding}, coefficientPadding)) {
 		return nil, fmt.Errorf("invalid encrypted IR padding")
 	}
 	words := make([]byte, coefficientBinarySize)
