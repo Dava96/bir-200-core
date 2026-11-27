@@ -1,5 +1,6 @@
-// Package backup opens and edits IR-200 backup files in memory. Use Decode on the
-// contents of an .alb file, then Encode to get bytes that can be saved to disk.
+// Package backup reads and writes BOSS IR-200 backup files (.alb).
+// Use [Decode] to load a backup, edit its settings or stored memories,
+// and call [File.Encode] to get the updated file contents.
 package backup
 
 import (
@@ -51,9 +52,12 @@ func decodeJSON(data []byte, dst any) error {
 	return jsonv2.Unmarshal(data, dst, json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
 }
 
-// Decode parses the JSON in a backup file. It reads the top-level sections
-// without decoding every patch or checking every device parameter. Use File.Patch
-// to open a specific memory.
+// Decode parses data as an IR-200 backup. It requires the device, format
+// revision, system settings, and stored patch sections. It keeps unrecognized
+// sections for [File.Encode].
+//
+// Decode leaves the patch blocks encoded. Use [File.Patch] to decode an
+// individual memory.
 func Decode(data []byte) (*File, error) {
 	var f File
 	if err := decodeJSON(data, &f.extra); err != nil {
@@ -104,8 +108,10 @@ func (f *File) Encode() ([]byte, error) {
 	return json.Marshal(sections)
 }
 
-// Patch opens a stored memory using its one-based number. The returned patch
-// is independent of the backup. Use SetPatch to put it back after editing.
+// Patch decodes the stored patch at memory, where 1 is the first memory in the
+// backup. An out-of-range memory or a malformed patch block returns an error.
+// Changes to the returned patch take effect in the backup only after a call
+// to [File.SetPatch].
 func (f *File) Patch(memory int) (*bank.Patch, error) {
 	if memory < 1 || memory > len(f.UserPatch) {
 		return nil, fmt.Errorf("unknown memory %d", memory)
@@ -113,9 +119,9 @@ func (f *File) Patch(memory int) (*bank.Patch, error) {
 	return bank.DecodePatch(f.UserPatch[memory-1])
 }
 
-// SetPatch encodes a patch and replaces the stored memory at the given one-based
-// number. If the slot is invalid or the patch cannot be encoded, the backup is
-// left as it was.
+// SetPatch replaces the stored patch at the one-based memory number. An
+// out-of-range memory, a nil patch, or an encoding failure returns an error
+// and leaves the backup unchanged.
 func (f *File) SetPatch(memory int, patch *bank.Patch) error {
 	if memory < 1 || memory > len(f.UserPatch) || patch == nil {
 		return fmt.Errorf("invalid patch for memory %d", memory)

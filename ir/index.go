@@ -18,7 +18,9 @@ type IndexTable map[string][]string
 // Order holds one zero-based physical slot index per table entry.
 type Order [SlotCount]uint8
 
-// Order decodes the table and checks that each index is less than SlotCount.
+// Order returns the stored sequence of zero-based slot indexes. It returns an
+// error if an index is outside the range 0 through SlotCount-1. The returned
+// sequence can contain repeated indexes.
 func (t IndexTable) Order() (Order, error) {
 	var order Order
 	if err := hexbyte.Read(IndexKey, t[IndexKey], order[:]); err != nil {
@@ -32,8 +34,9 @@ func (t IndexTable) Order() (Order, error) {
 	return order, nil
 }
 
-// SetOrder writes a complete permutation of the zero-based slot indexes into
-// the existing table. Reordering leaves the physical slot contents in place.
+// SetOrder replaces the stored sequence of slot indexes. Each index from 0
+// through SlotCount-1 must appear exactly once. Reordering leaves the
+// physical slot contents in place.
 func (t IndexTable) SetOrder(order Order) error {
 	if len(t[IndexKey]) < SlotCount {
 		return fmt.Errorf("incomplete impulse response index table")

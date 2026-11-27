@@ -164,11 +164,17 @@ func (s *Session) ReadMemory(ctx context.Context, memory int) (*bank.Patch, erro
 	return data.decode()
 }
 
-// EditLive reads the temporary buffer for expectedMemory, gives the callback an
-// editable patch, then writes and verifies the changed blocks. A callback error
-// aborts before writing. The callback runs with the session locked and should
-// only edit the supplied patch. Read the live state again after a write error,
-// since earlier blocks may already have changed.
+// EditLive applies edit to the pedal's current patch without saving it to a
+// stored memory. The pedal must have expectedMemory selected when the edit
+// begins and when each changed block is written.
+//
+// If edit returns an error, EditLive returns that error before writing anything
+// to the pedal. The callback runs with the session locked and must not call
+// methods on the same session.
+//
+// EditLive reads back each block it writes. An error after writes begin can
+// leave the edit buffer partially updated. Call [Session.ReadLive] before
+// retrying an edit that depends on the current values.
 func (s *Session) EditLive(ctx context.Context, expectedMemory int, edit func(*bank.Patch) error) error {
 	if err := checkMemory(expectedMemory); err != nil {
 		return err
@@ -199,10 +205,13 @@ func (s *Session) EditLive(ctx context.Context, expectedMemory int, edit func(*b
 	return s.apply(ctx, editBuffer, expectedMemory, before, after)
 }
 
-// SaveToMemory writes the supplied patch to memory 1 through 128 and checks the
-// stored patch blocks. Cabinet selections refer to IRs already on the device.
-// A failed write can leave some blocks updated. Retrying with the same patch
-// reads the destination again before applying the remaining changes.
+// SaveToMemory writes the patch's supported settings to memory 1 through 128.
+// It writes only the blocks that differ and verifies the stored settings by
+// reading them back. Cabinet selections continue to refer to IRs on the pedal.
+//
+// An error after writes begin can leave the memory partially updated. Retrying
+// with the same patch reads the destination again before writing the remaining
+// differences.
 func (s *Session) SaveToMemory(ctx context.Context, memory int, p *bank.Patch) error {
 	if err := checkMemory(memory); err != nil {
 		return err

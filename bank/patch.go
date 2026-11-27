@@ -16,8 +16,11 @@ import (
 // EncodedBlocks maps device block keys to slices of hexadecimal byte strings.
 type EncodedBlocks map[string][]string
 
-// Patch holds an editable memory. The block accessors return pointers into the
-// patch, so changing a block changes what the next Encode writes.
+// A Patch is an editable IR-200 memory. Use [DecodePatch] to obtain one.
+// The zero value cannot be encoded.
+//
+// The block accessors return pointers into the patch. Changes made through
+// those pointers are included in the next call to [Patch.Encode].
 type Patch struct {
 	name                       [NameSize]byte
 	input                      [1]byte
