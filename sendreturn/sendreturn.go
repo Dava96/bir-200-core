@@ -1,10 +1,7 @@
-// Package sendreturn reads and edits the send and return settings in an IR-200 patch.
 package sendreturn
 
-// Key identifies the send and return block in a userPatch record.
 const Key = "PATCH%SR"
 
-// Parameter is the offset of the first byte of a setting in PATCH%SR.
 type Parameter uint8
 
 const (

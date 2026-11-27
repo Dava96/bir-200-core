@@ -16,7 +16,6 @@ func reserve(record EncodedBlocks, key string, size int) {
 	}
 }
 
-// Encode returns an independent record for the userPatch array in an .alb file.
 func (p *Patch) Encode() (EncodedBlocks, error) {
 	if p.preservedBlocks == nil {
 		return nil, fmt.Errorf("patch has no source record")

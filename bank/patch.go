@@ -7,10 +7,8 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-// EncodedBlocks maps block keys to their hexadecimal strings.
 type EncodedBlocks map[string][]string
 
-// Patch owns one userPatch record. Use DecodePatch to load it.
 type Patch struct {
 	amplifier       amp.Block
 	noiseSuppressor noisesuppressor.Block

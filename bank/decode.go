@@ -11,8 +11,6 @@ import (
 	"github.com/Dava96/bir-200-core/sendreturn"
 )
 
-// DecodePatch reads a patch independently of the source record.
-// It returns an error if a known field contains malformed hexadecimal text.
 func DecodePatch(blocks EncodedBlocks) (*Patch, error) {
 	unprocessedBlocks := maps.Clone(blocks)
 	patch := &Patch{preservedBlocks: make(EncodedBlocks)}
@@ -77,8 +75,6 @@ func (p *Patch) decodeEffectsLoop(unprocessedBlocks EncodedBlocks) error {
 	return nil
 }
 
-// takeBlock removes a known key from the working map. It keeps a private copy
-// if the block contains lowercase digits or extra fields.
 func (p *Patch) takeBlock(unprocessedBlocks EncodedBlocks, key string, size int) {
 	hexStrings, ok := unprocessedBlocks[key]
 	if !ok {

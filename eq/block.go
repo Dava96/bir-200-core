@@ -8,7 +8,6 @@ import (
 
 const ChannelSize = int(parameterCount)
 
-// Block contains the link byte and the 22 bytes of each equalizer channel.
 type Block struct {
 	link     byte
 	channels [2][parameterCount]byte

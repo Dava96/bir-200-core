@@ -2,8 +2,6 @@ package eq
 
 import "fmt"
 
-// PatchKey and SystemKey identify the patch EQ block and the system EQ block.
-// The key for each channel ends in _A or _B.
 const (
 	PatchKey  = "PATCH%EQ"
 	SystemKey = "SYSTEM%EQ"
