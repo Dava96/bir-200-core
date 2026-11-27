@@ -91,13 +91,17 @@ func (s *Session) snapshot(ctx context.Context, memory int) (snapshot, error) {
 }
 
 func (data snapshot) decode() (*bank.Patch, error) {
+	return bank.DecodePatch(data.encodedBlocks())
+}
+
+func (data snapshot) encodedBlocks() bank.EncodedBlocks {
 	record := make(bank.EncodedBlocks, len(blocks))
 	for i, b := range blocks {
 		fields := make([]string, b.size)
 		hexbyte.Write(fields, data[i])
 		record[b.key] = fields
 	}
-	return bank.DecodePatch(record)
+	return record
 }
 
 func encode(p *bank.Patch) (snapshot, error) {

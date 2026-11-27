@@ -73,3 +73,9 @@ if errors.As(err, &recovery) {
 ```
 
 Recovery snapshots live in the error object in application memory. Keep a backup if recovery must survive closing the application.
+
+## Back up the pedal
+
+Call `file, err := session.ReadBackup(ctx)` on an open session. On success, `file.Encode()` returns the complete IR-200 `.alb` for saving to disk. The read includes all 128 stored memories, system settings and selected memory, MIDI program map, cabinet favorites, IR order and all 128 user IR slots. Empty slots encode as JSON `null`.
+
+Keep the pedal settings and stored memories stable during the read. The pedal serves the backup in multiple requests. Unsaved edits in the current edit buffer are available separately through `ReadLive`. Cancellation or a failed read returns an error and no file.
