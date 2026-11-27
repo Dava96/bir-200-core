@@ -40,7 +40,6 @@ func (b *Block) EncodeSystemInto(record map[string][]string) error {
 	return b.write(record, SystemKey)
 }
 func (b *Block) write(record map[string][]string, key string) error {
-	// Verify all three lengths before the first write.
 	link := record[key]
 	channels := [...][]string{record[key+"_A"], record[key+"_B"]}
 	if len(link) < 1 {
@@ -100,14 +99,11 @@ func (b *Block) Set(ch Channel, p Parameter, value float64) error {
 	return nil
 }
 
-// Enabled reports whether the selected EQ channel is on.
 func (b *Block) Enabled(ch Channel) (bool, error) {
 	value, err := b.Value(ch, Enabled)
 	return value == switchOn, err
 }
 
-// SetEnabled turns the selected EQ channel on or off.
-// If the channels are linked, it sets both channels.
 func (b *Block) SetEnabled(ch Channel, enabled bool) error {
 	if enabled {
 		return b.Set(ch, Enabled, switchOn)
