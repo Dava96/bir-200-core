@@ -151,6 +151,45 @@ func TestRejectBadCaptureAndCancelledContext(t *testing.T) {
 	}
 }
 
+type analysisCancelContext struct {
+	context.Context
+	cancel context.CancelFunc
+	checks int
+}
+
+func (ctx *analysisCancelContext) Err() error {
+	ctx.checks--
+	if ctx.checks == 0 {
+		ctx.cancel()
+	}
+	return ctx.Context.Err()
+}
+
+func TestRecordingAnalyzeStopsOnCancellation(t *testing.T) {
+	stimulus, err := Sine(IR200SampleRate, 1024, 1000, 0.2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	audio := loopback(func(request CaptureRequest) (Capture, error) {
+		return Capture{request.SampleRate, [][]float64{make([]float64, request.Frames)}}, nil
+	})
+	recording, err := Record(t.Context(), audio, stimulus, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	const checksBeforeSecondSignalWindow = 6
+	analysisCtx := &analysisCancelContext{Context: ctx, cancel: cancel, checks: checksBeforeSecondSignalWindow}
+	result, err := recording.Analyze(analysisCtx)
+	if !errors.Is(err, context.Canceled) || len(result.Channels) != 0 {
+		t.Fatalf("analysis returned %d channels and %v, want no channels and context cancellation", len(result.Channels), err)
+	}
+	if analysisCtx.checks != 0 {
+		t.Fatal("analysis continued checking the context after cancellation")
+	}
+}
+
 func assertNear(t *testing.T, got, want float64) {
 	t.Helper()
 	const tolerance = 1e-9

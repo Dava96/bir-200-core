@@ -2,6 +2,7 @@
 package response
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -220,7 +221,11 @@ func FromPCM(sampleRate int, samples []float64, bins []int) (Stimulus, error) {
 		}
 		peak = max(peak, math.Abs(sample))
 	}
-	for i, spectrum := range spectra(samples, bins, len(samples), 0, 1, nil) {
+	input, err := spectra(context.Background(), samples, bins, len(samples), 0, 1, nil)
+	if err != nil {
+		return Stimulus{}, err
+	}
+	for i, spectrum := range input {
 		if spectrum.level <= minInputDBFS {
 			return Stimulus{}, fmt.Errorf("stimulus bin %d has no measurable input", bins[i])
 		}

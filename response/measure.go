@@ -136,12 +136,32 @@ type Result struct {
 // Measure captures silence, the stimulus and an optional independent repeat of
 // the stimulus. It measures the path in its current state without editing it.
 func Measure(ctx context.Context, transport Transport, stimulus Stimulus, options Options) (Result, error) {
+	recording, err := Record(ctx, transport, stimulus, options)
+	if err != nil {
+		return Result{}, err
+	}
+	return recording.Analyze(ctx)
+}
+
+// Recording holds the PCM takes and analysis settings collected by [Record].
+type Recording struct {
+	stimulus Stimulus
+	options  Options
+	signal   Capture
+	silence  Capture
+	repeat   *Capture
+}
+
+// Record captures silence, the stimulus and any requested repeat. It owns
+// copies of the captured PCM so the transport can reuse its buffers. Call
+// [Recording.Analyze] to compute the response after verifying the capture setup.
+func Record(ctx context.Context, transport Transport, stimulus Stimulus, options Options) (Recording, error) {
 	if transport == nil {
-		return Result{}, errors.New("capture transport is required")
+		return Recording{}, errors.New("capture transport is required")
 	}
 	options, frames, err := configure(stimulus, options)
 	if err != nil {
-		return Result{}, err
+		return Recording{}, err
 	}
 	record := func(silent bool) (Capture, error) {
 		if err := ctx.Err(); err != nil {
@@ -155,7 +175,7 @@ func Measure(ctx context.Context, transport Transport, stimulus Stimulus, option
 		if err := ctx.Err(); err != nil {
 			return Capture{}, err
 		}
-		if err := validateCapture(stimulus, capture, frames, 0); err != nil {
+		if err := validateCaptureShape(stimulus, capture, frames, 0); err != nil {
 			return Capture{}, err
 		}
 		capture.Channels = slices.Clone(capture.Channels)
@@ -166,27 +186,40 @@ func Measure(ctx context.Context, transport Transport, stimulus Stimulus, option
 	}
 	silence, err := record(true)
 	if err != nil {
-		return Result{}, fmt.Errorf("capture silence: %w", err)
+		return Recording{}, fmt.Errorf("capture silence: %w", err)
 	}
 	signal, err := record(false)
 	if err != nil {
-		return Result{}, fmt.Errorf("capture stimulus: %w", err)
+		return Recording{}, fmt.Errorf("capture stimulus: %w", err)
 	}
 	var repeat *Capture
 	if options.Repeat {
 		capture, err := record(false)
 		if err != nil {
-			return Result{}, fmt.Errorf("capture independent repeat: %w", err)
+			return Recording{}, fmt.Errorf("capture independent repeat: %w", err)
 		}
 		repeat = &capture
 	}
-	return Analyze(stimulus, signal, silence, repeat, options)
+	return Recording{stimulus: stimulus, options: options, signal: signal, silence: silence, repeat: repeat}, nil
+}
+
+// Analyze computes the response from the recorded takes. It returns the context
+// error if analysis is canceled.
+func (recording Recording) Analyze(ctx context.Context) (Result, error) {
+	return analyze(ctx, recording.stimulus, recording.signal, recording.silence, recording.repeat, recording.options)
 }
 
 // Analyze measures previously recorded PCM with the same requirements as
 // [Measure]. Pass a separate silence capture. An independent repeat may be
 // supplied even if Options.Repeat is false. Options.Extended requires it.
 func Analyze(stimulus Stimulus, signal, silence Capture, repeat *Capture, options Options) (Result, error) {
+	return analyze(context.Background(), stimulus, signal, silence, repeat, options)
+}
+
+func analyze(ctx context.Context, stimulus Stimulus, signal, silence Capture, repeat *Capture, options Options) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 	options.Repeat = options.Repeat || repeat != nil
 	options, frames, err := configure(stimulus, options)
 	if err != nil {
@@ -196,7 +229,7 @@ func Analyze(stimulus Stimulus, signal, silence Capture, repeat *Capture, option
 		name string
 		data Capture
 	}{{"signal", signal}, {"silence", silence}} {
-		if err := validateCapture(stimulus, capture.data, frames, len(signal.Channels)); err != nil {
+		if err := validateCapture(ctx, stimulus, capture.data, frames, len(signal.Channels)); err != nil {
 			return Result{}, fmt.Errorf("%s: %w", capture.name, err)
 		}
 	}
@@ -204,7 +237,7 @@ func Analyze(stimulus Stimulus, signal, silence Capture, repeat *Capture, option
 		if repeat == nil {
 			return Result{}, errors.New("independent repeat capture is required")
 		}
-		if err := validateCapture(stimulus, *repeat, frames, len(signal.Channels)); err != nil {
+		if err := validateCapture(ctx, stimulus, *repeat, frames, len(signal.Channels)); err != nil {
 			return Result{}, fmt.Errorf("repeat: %w", err)
 		}
 	}
@@ -214,7 +247,10 @@ func Analyze(stimulus Stimulus, signal, silence Capture, repeat *Capture, option
 			bins = append(bins, order*bins[0])
 		}
 	}
-	input := spectra(stimulus.samples, stimulus.bins, stimulus.period, 0, 1, nil)
+	input, err := spectra(ctx, stimulus.samples, stimulus.bins, stimulus.period, 0, 1, nil)
+	if err != nil {
+		return Result{}, err
+	}
 	result := Result{
 		SampleRate: stimulus.rate, StimulusPeak: stimulus.peak, StimulusRMS: stimulus.RMS(),
 		Channels: make([]Channel, len(signal.Channels)),
@@ -233,10 +269,17 @@ func Analyze(stimulus Stimulus, signal, silence Capture, repeat *Capture, option
 			}
 			phases[i], repeatPhases[i] = phase, repeatPhase
 		}
-		result.Channels[i] = analyzeChannel(stimulus, bins, input, samples[:frames], silence.Channels[i][:frames], repeated, options, phase, repeatPhase)
+		channel, err := analyzeChannel(ctx, stimulus, bins, input, samples[:frames], silence.Channels[i][:frames], repeated, options, phase, repeatPhase)
+		if err != nil {
+			return Result{}, err
+		}
+		result.Channels[i] = channel
 	}
 	if len(signal.Channels) >= stereoChannels {
 		result.Stereo = stereoCurve(result.Channels[0], result.Channels[1], phases, repeatPhases, options)
+	}
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
 	}
 	return result, nil
 }
@@ -283,7 +326,7 @@ func configure(stimulus Stimulus, options Options) (Options, int, error) {
 	return options, options.SettlingFrames + stimulus.period*options.Windows, nil
 }
 
-func validateCapture(stimulus Stimulus, capture Capture, frames, channels int) error {
+func validateCaptureShape(stimulus Stimulus, capture Capture, frames, channels int) error {
 	if capture.SampleRate != stimulus.rate {
 		return fmt.Errorf("sample rate is %d, expected %d", capture.SampleRate, stimulus.rate)
 	}
@@ -293,6 +336,18 @@ func validateCapture(stimulus Stimulus, capture Capture, frames, channels int) e
 	for i, channel := range capture.Channels {
 		if len(channel) < frames {
 			return fmt.Errorf("channel %d contains %d frames, need %d", i, len(channel), frames)
+		}
+	}
+	return nil
+}
+
+func validateCapture(ctx context.Context, stimulus Stimulus, capture Capture, frames, channels int) error {
+	if err := validateCaptureShape(stimulus, capture, frames, channels); err != nil {
+		return err
+	}
+	for i, channel := range capture.Channels {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		for _, sample := range channel[:frames] {
 			if !finite(sample) || math.Abs(sample) > 1 {
@@ -307,10 +362,13 @@ type spectralBin struct {
 	level, spread float64
 }
 
-func spectra(samples []float64, bins []int, period, settle, windows int, phases []complex128) []spectralBin {
+func spectra(ctx context.Context, samples []float64, bins []int, period, settle, windows int, phases []complex128) ([]spectralBin, error) {
 	values := make([]float64, len(bins)*windows)
 	spectrum := make([]complex128, period)
 	for window := range windows {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		start := settle + window*period
 		for i, sample := range samples[start : start+period] {
 			spectrum[i] = complex(sample, 0)
@@ -332,15 +390,24 @@ func spectra(samples []float64, bins []int, period, settle, windows int, phases 
 		median := (sorted[windows/twoSided] + sorted[(windows-1)/twoSided]) / twoSided
 		result[i] = spectralBin{median, sorted[windows-1] - sorted[0]}
 	}
-	return result
+	return result, nil
 }
 
-func analyzeChannel(stimulus Stimulus, bins []int, input []spectralBin, signal, silence, repeat []float64, options Options, phase, repeatPhase []complex128) Channel {
-	signalBins := spectra(signal, bins, stimulus.period, options.SettlingFrames, options.Windows, phase)
-	noiseBins := spectra(silence, bins, stimulus.period, options.SettlingFrames, options.Windows, nil)
+func analyzeChannel(ctx context.Context, stimulus Stimulus, bins []int, input []spectralBin, signal, silence, repeat []float64, options Options, phase, repeatPhase []complex128) (Channel, error) {
+	signalBins, err := spectra(ctx, signal, bins, stimulus.period, options.SettlingFrames, options.Windows, phase)
+	if err != nil {
+		return Channel{}, err
+	}
+	noiseBins, err := spectra(ctx, silence, bins, stimulus.period, options.SettlingFrames, options.Windows, nil)
+	if err != nil {
+		return Channel{}, err
+	}
 	var repeatBins []spectralBin
 	if repeat != nil {
-		repeatBins = spectra(repeat, bins, stimulus.period, options.SettlingFrames, options.Windows, repeatPhase)
+		repeatBins, err = spectra(ctx, repeat, bins, stimulus.period, options.SettlingFrames, options.Windows, repeatPhase)
+		if err != nil {
+			return Channel{}, err
+		}
 	}
 	var channel Channel
 	for _, capture := range [][]float64{signal, silence, repeat} {
@@ -376,7 +443,7 @@ func analyzeChannel(stimulus Stimulus, bins []int, input []spectralBin, signal, 
 		channel.HarmonicRatio = math.Sqrt(power)
 		channel.HarmonicRatioAvailable = true
 	}
-	return channel
+	return channel, nil
 }
 
 func qualify(signal, noise spectralBin, options Options) Reading {

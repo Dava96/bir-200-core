@@ -20,7 +20,7 @@ func (s *Session) MeasureLive(ctx context.Context, transport response.Transport,
 	if err != nil {
 		return 0, response.Result{}, fmt.Errorf("read live patch before measurement: %w", err)
 	}
-	result, err := response.Measure(ctx, transport, stimulus, options)
+	recording, err := response.Record(ctx, transport, stimulus, options)
 	if err != nil {
 		return 0, response.Result{}, err
 	}
@@ -35,6 +35,10 @@ func (s *Session) MeasureLive(ctx context.Context, transport response.Transport,
 		if !bytes.Equal(before[i], after[i]) {
 			return 0, response.Result{}, fmt.Errorf("live patch block %s changed during measurement", blocks[i].key)
 		}
+	}
+	result, err := recording.Analyze(ctx)
+	if err != nil {
+		return 0, response.Result{}, err
 	}
 	return memory, result, nil
 }

@@ -93,3 +93,38 @@ func TestCurveComparisonAndCalibration(t *testing.T) {
 		t.Fatalf("used unqualified calibration corner = %#v, %v", interpolated, err)
 	}
 }
+
+func TestCombinedCurvesPreserveGapsOnDifferentGrids(t *testing.T) {
+	base := Curve{{100, 10, true}, {400, 10, true}}
+	detailed := Curve{{75, 0, true}, {100, 2, true}, {150, 4, true}, {200, 0, false}, {300, 6, true}, {400, 8, true}, {500, 10, true}}
+	calibrated, err := Bilinear([2][2]Curve{{base, detailed}}, 0.5, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name  string
+		curve Curve
+		at150 float64
+	}{
+		{"relative", base.Relative(detailed), 6},
+		{"cascade", base.Cascade(detailed), 14},
+		{"bilinear", calibrated, 7},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, hz := range []float64{75, 175, 200, 250, 500} {
+				if _, ok := test.curve.At(hz); ok {
+					t.Errorf("%g Hz should be unusable", hz)
+				}
+			}
+			value, ok := test.curve.At(150)
+			if !ok {
+				t.Fatal("lost the usable point at 150 Hz")
+			}
+			assertNear(t, value, test.at150)
+			measured := Curve{{150, 0, true}, {200, 0, true}, {300, 0, true}}
+			if comparison, err := Compare(test.curve, measured, 100, 400, 3); err == nil || comparison.Bins != 2 {
+				t.Fatalf("comparison = %#v, %v, want insufficient overlap with two usable bins", comparison, err)
+			}
+		})
+	}
+}

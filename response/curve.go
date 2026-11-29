@@ -23,6 +23,8 @@ type CurvePoint struct {
 // Curve is a frequency grid in ascending Hz. Build it with [Channel.Curve]
 // or keep frequencies strictly increasing, positive and finite. Values are
 // interpolated in dB against log frequency between adjacent usable points.
+// Operations that combine curves retain the contributing frequencies within
+// the first curve's range so that interpolation preserves gaps.
 type Curve []CurvePoint
 
 // Curve returns the output-to-stimulus magnitude response for a channel.
@@ -53,36 +55,58 @@ func (curve Curve) At(hz float64) (float64, bool) {
 	return blend(lo.DB, hi.DB, weight), true
 }
 
-// Relative subtracts reference gain on the receiver's frequency grid. Both
-// readings must be usable. Use captures with matched signals and routing.
+// Relative subtracts usable reference gain from usable receiver gain.
+// Use captures with matched signals and routing.
 func (curve Curve) Relative(reference Curve) Curve {
 	return curve.combine(reference, func(signal, ref float64) float64 { return signal - ref })
 }
 
-// Cascade adds two responses in dB on the first curve's grid. This estimates
-// serial blocks when their measured magnitudes apply at the operating level.
+// Cascade adds two usable responses in dB. This estimates serial blocks
+// when their measured magnitudes apply at the operating level.
 func (curve Curve) Cascade(next Curve) Curve {
 	return curve.combine(next, func(first, second float64) float64 { return first + second })
 }
 
 func (curve Curve) combine(other Curve, combine func(float64, float64) float64) Curve {
-	points := make(Curve, len(curve))
-	for i, point := range curve {
-		points[i].Hz = point.Hz
-		value, valid := other.At(point.Hz)
-		if point.Usable && valid {
-			points[i].DB = combine(point.DB, value)
+	grid := mergedGrid(curve, other)
+	points := make(Curve, len(grid))
+	for i, hz := range grid {
+		points[i].Hz = hz
+		first, firstUsable := curve.At(hz)
+		second, secondUsable := other.At(hz)
+		if firstUsable && secondUsable {
+			points[i].DB = combine(first, second)
 			points[i].Usable = true
 		}
 	}
 	return points
 }
 
+func mergedGrid(first Curve, others ...Curve) []float64 {
+	if len(first) == 0 {
+		return nil
+	}
+	frequencies := make([]float64, 0, len(first))
+	for _, point := range first {
+		frequencies = append(frequencies, point.Hz)
+	}
+	minHz, maxHz := first[0].Hz, first[len(first)-1].Hz
+	for _, curve := range others {
+		for _, point := range curve {
+			if point.Hz >= minHz && point.Hz <= maxHz {
+				frequencies = append(frequencies, point.Hz)
+			}
+		}
+	}
+	slices.Sort(frequencies)
+	return slices.Compact(frequencies)
+}
+
 // Bilinear interpolates a rectangular 2-by-2 calibration cell in dB. Corners
 // are indexed [y][x]. Fractions x and y are in [0, 1] on the caller's chosen
 // axes, for example gain knob position and log input drive. Zero-weight corners
-// may be absent. Unsupported frequencies stay unusable. The result uses the
-// first contributing corner's grid.
+// may be absent. The result stays within the first contributing corner's
+// frequency range, with gaps wherever a contributing corner is unusable.
 func Bilinear(corners [2][2]Curve, x, y float64) (Curve, error) {
 	if !finite(x) || !finite(y) || x < 0 || x > 1 || y < 0 || y > 1 {
 		return nil, errors.New("calibration fractions must be in [0, 1]")
@@ -91,7 +115,7 @@ func Bilinear(corners [2][2]Curve, x, y float64) (Curve, error) {
 		{(1 - x) * (1 - y), x * (1 - y)},
 		{(1 - x) * y, x * y},
 	}
-	var grid Curve
+	var contributing []Curve
 	for row, weights := range weighted {
 		for col, weight := range weights {
 			if weight == 0 {
@@ -100,25 +124,24 @@ func Bilinear(corners [2][2]Curve, x, y float64) (Curve, error) {
 			if len(corners[row][col]) == 0 {
 				return nil, errors.New("calibration cell is missing a contributing corner")
 			}
-			if grid == nil {
-				grid = corners[row][col]
-			}
+			contributing = append(contributing, corners[row][col])
 		}
 	}
+	grid := mergedGrid(contributing[0], contributing[1:]...)
 	result := make(Curve, len(grid))
-	for i, point := range grid {
+	for i, hz := range grid {
 		var level float64
 		usable := true
 		for row, weights := range weighted {
 			for col, weight := range weights {
 				if weight > 0 {
-					db, valid := corners[row][col].At(point.Hz)
+					db, valid := corners[row][col].At(hz)
 					usable = usable && valid
 					level += db * weight
 				}
 			}
 		}
-		result[i] = CurvePoint{point.Hz, level, usable}
+		result[i] = CurvePoint{hz, level, usable}
 	}
 	return result, nil
 }
