@@ -6,7 +6,7 @@ Use this package to measure stereo magnitude, gain relative to a reference, or h
 
 On Windows, use the optional [IR-200 USB audio connector](wasapi/README.md) to capture directly from the pedal.
 
-On IR-200 USB, route playback to **DRY** and record **EFX** at 44.1 kHz. The adapter implements the [Transport](measure.go) interface. Duplicate the mono stimulus to both playback channels for the stereo routing used in the research. Play the period continuously for the requested frame count, using zeros for the silence request. Return normalized deinterleaved PCM with the same channel order, clock and gain for every request. Align frame zero with playback start. The settling interval must cover transport latency and the time for the patch to reach a steady output. Keep monitoring feedback out of the route. An adapter should report device errors and audio dropouts.
+On IR-200 USB, route playback to **DRY** and record **EFX** at 44.1 kHz. The adapter implements the [Transport](capture.go) interface. Duplicate the mono stimulus to both playback channels for the stereo routing used in the research. Play the period continuously for the requested frame count, using zeros for the silence request. Return normalized deinterleaved PCM with the same channel order, clock and gain for every request. Align frame zero with playback start. The settling interval must cover transport latency and the time for the patch to reach a steady output. Keep monitoring feedback out of the route. An adapter should report device errors and audio dropouts.
 
 For a current patch, use the MIDI session's [MeasureLive](../pedal/response.go) method. It reads the selected memory and live edit buffer before and after the audio capture. It sends MIDI read requests and issues no patch writes or recalls. Keep the pedal controls, effects, audio routing and system settings fixed throughout capture. A front-panel or other host change that gets reversed during capture can escape the endpoint check.
 
@@ -24,9 +24,11 @@ if err != nil {
 left := measured.Channels[0].Curve()
 ```
 
-Use Measure with an audio-only setup. For pre-recorded PCM, obtain one period with Stimulus.Waveform and the required capture duration with Stimulus.CaptureFrames, then pass the stimulus recording and a matched silence recording to Analyze. To compare two captures, keep the stimulus, route and host gain identical and subtract a measured reference with Curve.Relative. A THRU reference can remove the common capture path from the displayed magnitude. When testing a preset at more than one drive, capture each drive separately.
+Use Measure with an audio-only setup. For pre-recorded PCM, obtain one period with Stimulus.Waveform and the required frames per take with Stimulus.CaptureFrames. Pass the stimulus recording and a matched silence recording to Analyze. For extended deep-bass analysis, also supply an independent repeat and use the same options for frame planning and analysis. To compare two captures, keep the stimulus, route and host gain identical and subtract a measured reference with Curve.Relative. A THRU reference can remove the common capture path from the displayed magnitude. When testing a preset at more than one drive, capture each drive separately.
 
-## Choose the stimulus
+## Choose the playback signal
+
+A Stimulus specifies the mono PCM to play and the FFT bins to measure.
 
 | Stimulus | Coverage | Use |
 | --- | --- | --- |
@@ -43,7 +45,9 @@ Each excited tone is evaluated independently for each channel. The default proto
 
 Options.Extended restates the 20–40 Hz measurement gate at −130 dBFS and a 20 dB silence margin for both independent takes. Each take must meet the stability threshold, and the takes must agree. An extended reading is marked on the result. A caller should report missing and extended bins separately when comparing coverage. HarmonicRatio reports the raw root-sum-square H2–H10 over the fundamental. Individual harmonic readings identify contributions that clear the recording floor. The raw ratio includes residual noise and any harmonics already present in the input path.
 
-Use Curve.At for dB interpolation on the log-frequency axis. It preserves gaps from rejected bins and omits frequencies beyond the measured band. Keep broadband and focused bass as distinct driven traces where a patch is nonlinear. For a calibrated preview, Bilinear estimates within a measured gain and drive cell. Choose axes appropriate for the calibration, such as knob position and logarithmic input drive. Cascade combines serial block magnitudes measured at appropriate operating levels. Compare reports coverage, median offset, 95th-percentile absolute error and 95th-percentile shape error against independent captures. Its minimum bin count can enforce the research criteria, such as 10 shared bins for the focused 20–40 Hz band.
+Use Curve.At for dB interpolation on the log-frequency axis. It preserves gaps from rejected bins and omits frequencies beyond the measured band. Keep broadband and focused bass as distinct driven traces where a patch is nonlinear. For a calibrated preview, Bilinear estimates within a measured gain and drive cell. Choose axes appropriate for the calibration, such as knob position and logarithmic input drive. Cascade combines serial block magnitudes measured at appropriate operating levels.
+
+Compare reports coverage, median offset, 95th-percentile absolute error and 95th-percentile shape error against independent captures. The minimum bin count includes each usable measured frequency with a usable prediction, including interpolated predictions. To enforce a minimum of 10 exact shared bins in the focused 20–40 Hz band, use curves on the same frequency grid or filter the measured curve to frequencies present in the prediction before comparing.
 
 In the November 2026 IR-200 bench experiments, the focused multisine improved 20–40 Hz coverage under the tested quiet profiles. A Concert Bass profile remained difficult to interpolate between gain and drive anchors, while the tested BGR UB Metal profile stayed below the standard floor. Preserve the stimulus and capture protocol when applying a calibration. Interpolation errors can be larger at unmeasured settings, and strongly attenuated profiles can have no usable response in the deep-bass band. The curves capture steady-state magnitude under the supplied signal. Simultaneous tones may share bins with intermodulation products on a distorted patch.
 

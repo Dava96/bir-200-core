@@ -50,19 +50,18 @@ type StereoCurve []StereoPoint
 // Use an adjacent THRU capture with identical playback channels, frequencies,
 // routing and recording gains. Only exactly matching, usable bins qualify.
 func (curve StereoCurve) Relative(reference StereoCurve) StereoCurve {
-	result := make(StereoCurve, len(curve))
-	for i, point := range curve {
-		result[i] = StereoPoint{Hz: point.Hz, Flags: point.Flags}
+	return buildStereoCurve(len(curve), func(i int) StereoPoint {
+		point := curve[i]
 		ref, found := reference.at(point.Hz)
 		if !found || ref.Flags != 0 {
-			result[i].Flags |= StereoReferenceUnusable
+			return StereoPoint{Hz: point.Hz, Flags: point.Flags | StereoReferenceUnusable}
 		}
-		if result[i].Flags == 0 {
-			phase := cmplx.Rect(1, (point.PhaseDegrees-ref.PhaseDegrees)*math.Pi/halfRevolutionDegrees)
-			result[i] = stereoPoint(point.Hz, point.GainDB-ref.GainDB, phase)
+		if point.Flags != 0 {
+			return StereoPoint{Hz: point.Hz, Flags: point.Flags}
 		}
-	}
-	return result
+		phase := cmplx.Rect(1, (point.PhaseDegrees-ref.PhaseDegrees)*math.Pi/halfRevolutionDegrees)
+		return stereoPoint(point.Hz, point.GainDB-ref.GainDB, phase)
+	})
 }
 
 func (curve StereoCurve) at(hz float64) (StereoPoint, bool) {
@@ -87,6 +86,19 @@ func CompareStereo(prediction, measured StereoCurve, minHz, maxHz float64, minBi
 	if err := validateComparison(minHz, maxHz, minBins); err != nil {
 		return StereoComparison{}, err
 	}
+	gainErrors, phaseErrors := stereoErrors(prediction, measured, minHz, maxHz)
+	result := StereoComparison{Bins: len(gainErrors)}
+	if result.Bins < minBins {
+		return result, errors.New("insufficient usable frequencies in comparison band")
+	}
+	slices.Sort(gainErrors)
+	slices.Sort(phaseErrors)
+	result.P95GainErrorDB = quantileSorted(gainErrors, responsePercentile)
+	result.P95PhaseErrorDegrees = quantileSorted(phaseErrors, responsePercentile)
+	return result, nil
+}
+
+func stereoErrors(prediction, measured StereoCurve, minHz, maxHz float64) ([]float64, []float64) {
 	var gainErrors, phaseErrors []float64
 	for _, point := range measured {
 		if point.Flags != 0 || point.Hz < minHz || point.Hz > maxHz {
@@ -99,15 +111,7 @@ func CompareStereo(prediction, measured StereoCurve, minHz, maxHz float64, minBi
 			phaseErrors = append(phaseErrors, math.Abs(delta))
 		}
 	}
-	result := StereoComparison{Bins: len(gainErrors)}
-	if result.Bins < minBins {
-		return result, errors.New("insufficient usable frequencies in comparison band")
-	}
-	slices.Sort(gainErrors)
-	slices.Sort(phaseErrors)
-	result.P95GainErrorDB = quantileSorted(gainErrors, responsePercentile)
-	result.P95PhaseErrorDegrees = quantileSorted(phaseErrors, responsePercentile)
-	return result, nil
+	return gainErrors, phaseErrors
 }
 
 func stereoPoint(hz, gainDB float64, phase complex128) StereoPoint {
@@ -116,9 +120,8 @@ func stereoPoint(hz, gainDB float64, phase complex128) StereoPoint {
 }
 
 func stereoCurve(a, b Channel, signal, repeat [stereoChannels][]complex128, options Options) StereoCurve {
-	points := make(StereoCurve, len(a.Points))
-	for i, pointA := range a.Points {
-		pointB := b.Points[i]
+	return buildStereoCurve(len(a.Points), func(i int) StereoPoint {
+		pointA, pointB := a.Points[i], b.Points[i]
 		point := StereoPoint{Hz: pointA.Hz}
 		if pointA.Reading.Flags != 0 {
 			point.Flags |= StereoChannelAUnusable
@@ -143,7 +146,14 @@ func stereoCurve(a, b Channel, signal, repeat [stereoChannels][]complex128, opti
 				point = stereoPoint(point.Hz, pointA.GainDB-pointB.GainDB, phase)
 			}
 		}
-		points[i] = point
+		return point
+	})
+}
+
+func buildStereoCurve(count int, pointAt func(int) StereoPoint) StereoCurve {
+	points := make(StereoCurve, count)
+	for i := range points {
+		points[i] = pointAt(i)
 	}
 	return points
 }
@@ -151,22 +161,34 @@ func stereoCurve(a, b Channel, signal, repeat [stereoChannels][]complex128, opti
 func stereoPhase(channels [stereoChannels][]complex128, bin int, options Options) (complex128, bool) {
 	start := bin * options.Windows
 	end := start + options.Windows
+	left, right := channels[0][start:end], channels[1][start:end]
+	mean, ok := meanStereoPhase(left, right)
+	if !ok {
+		return 0, false
+	}
+	return mean, phaseWindowsAgree(left, right, mean, options.PhaseToleranceDegrees)
+}
+
+func meanStereoPhase(left, right []complex128) (complex128, bool) {
 	var sum complex128
-	for i := start; i < end; i++ {
-		sum += channels[0][i] * cmplx.Conj(channels[1][i])
+	for i, phase := range left {
+		sum += phase * cmplx.Conj(right[i])
 	}
 	magnitude := cmplx.Abs(sum)
 	if magnitude == 0 {
 		return 0, false
 	}
-	mean := sum / complex(magnitude, 0)
-	for i := start; i < end; i++ {
-		phasor := channels[0][i] * cmplx.Conj(channels[1][i])
-		if phasor == 0 || math.Abs(phaseDegrees(phasor*cmplx.Conj(mean))) > options.PhaseToleranceDegrees {
-			return mean, false
+	return sum / complex(magnitude, 0), true
+}
+
+func phaseWindowsAgree(left, right []complex128, mean complex128, toleranceDegrees float64) bool {
+	for i, phase := range left {
+		phasor := phase * cmplx.Conj(right[i])
+		if phasor == 0 || math.Abs(phaseDegrees(phasor*cmplx.Conj(mean))) > toleranceDegrees {
+			return false
 		}
 	}
-	return mean, true
+	return true
 }
 
 func phaseDegrees(value complex128) float64 {

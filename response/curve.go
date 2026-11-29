@@ -23,6 +23,8 @@ type CurvePoint struct {
 // Curve is a frequency grid in ascending Hz. Build it with [Channel.Curve]
 // or keep frequencies strictly increasing, positive and finite. Values are
 // interpolated in dB against log frequency between adjacent usable points.
+// Operations that combine curves retain the contributing frequencies within
+// the first curve's range so that interpolation preserves gaps.
 type Curve []CurvePoint
 
 // Curve returns the output-to-stimulus magnitude response for a channel.
@@ -53,74 +55,120 @@ func (curve Curve) At(hz float64) (float64, bool) {
 	return blend(lo.DB, hi.DB, weight), true
 }
 
-// Relative subtracts reference gain on the receiver's frequency grid. Both
-// readings must be usable. Use captures with matched signals and routing.
+// Relative subtracts usable reference gain from usable receiver gain.
+// Use captures with matched signals and routing.
 func (curve Curve) Relative(reference Curve) Curve {
 	return curve.combine(reference, func(signal, ref float64) float64 { return signal - ref })
 }
 
-// Cascade adds two responses in dB on the first curve's grid. This estimates
-// serial blocks when their measured magnitudes apply at the operating level.
+// Cascade adds two usable responses in dB. This estimates serial blocks
+// when their measured magnitudes apply at the operating level.
 func (curve Curve) Cascade(next Curve) Curve {
 	return curve.combine(next, func(first, second float64) float64 { return first + second })
 }
 
 func (curve Curve) combine(other Curve, combine func(float64, float64) float64) Curve {
-	points := make(Curve, len(curve))
-	for i, point := range curve {
-		points[i].Hz = point.Hz
-		value, valid := other.At(point.Hz)
-		if point.Usable && valid {
-			points[i].DB = combine(point.DB, value)
-			points[i].Usable = true
+	return curveOnGrid(mergedGrid(curve, other), func(hz float64) (float64, bool) {
+		first, firstUsable := curve.At(hz)
+		second, secondUsable := other.At(hz)
+		if !firstUsable || !secondUsable {
+			return 0, false
 		}
+		return combine(first, second), true
+	})
+}
+
+func curveOnGrid(grid []float64, levelAt func(float64) (float64, bool)) Curve {
+	points := make(Curve, len(grid))
+	for i, hz := range grid {
+		level, usable := levelAt(hz)
+		points[i] = CurvePoint{hz, level, usable}
 	}
 	return points
+}
+
+func mergedGrid(first Curve, others ...Curve) []float64 {
+	if len(first) == 0 {
+		return nil
+	}
+	minHz, maxHz := first[0].Hz, first[len(first)-1].Hz
+	frequencies := appendFrequenciesInBand(make([]float64, 0, len(first)), first, minHz, maxHz)
+	for _, curve := range others {
+		frequencies = appendFrequenciesInBand(frequencies, curve, minHz, maxHz)
+	}
+	slices.Sort(frequencies)
+	return slices.Compact(frequencies)
+}
+
+func appendFrequenciesInBand(frequencies []float64, curve Curve, minHz, maxHz float64) []float64 {
+	for _, point := range curve {
+		if point.Hz >= minHz && point.Hz <= maxHz {
+			frequencies = append(frequencies, point.Hz)
+		}
+	}
+	return frequencies
 }
 
 // Bilinear interpolates a rectangular 2-by-2 calibration cell in dB. Corners
 // are indexed [y][x]. Fractions x and y are in [0, 1] on the caller's chosen
 // axes, for example gain knob position and log input drive. Zero-weight corners
-// may be absent. Unsupported frequencies stay unusable. The result uses the
-// first contributing corner's grid.
+// may be absent. The result stays within the first contributing corner's
+// frequency range, with gaps wherever a contributing corner is unusable.
 func Bilinear(corners [2][2]Curve, x, y float64) (Curve, error) {
 	if !finite(x) || !finite(y) || x < 0 || x > 1 || y < 0 || y > 1 {
 		return nil, errors.New("calibration fractions must be in [0, 1]")
 	}
-	weighted := [2][2]float64{
+	weights := [2][2]float64{
 		{(1 - x) * (1 - y), x * (1 - y)},
 		{(1 - x) * y, x * y},
 	}
-	var grid Curve
-	for row, weights := range weighted {
-		for col, weight := range weights {
+	contributing, err := contributingCorners(corners, weights)
+	if err != nil {
+		return nil, err
+	}
+	return curveOnGrid(contributing.frequencyGrid(), contributing.weightedLevelAt), nil
+}
+
+type weightedCorner struct {
+	curve  Curve
+	weight float64
+}
+
+type weightedCorners []weightedCorner
+
+func contributingCorners(corners [2][2]Curve, weights [2][2]float64) (weightedCorners, error) {
+	var contributing weightedCorners
+	for row, rowWeights := range weights {
+		for col, weight := range rowWeights {
 			if weight == 0 {
 				continue
 			}
 			if len(corners[row][col]) == 0 {
 				return nil, errors.New("calibration cell is missing a contributing corner")
 			}
-			if grid == nil {
-				grid = corners[row][col]
-			}
+			contributing = append(contributing, weightedCorner{corners[row][col], weight})
 		}
 	}
-	result := make(Curve, len(grid))
-	for i, point := range grid {
-		var level float64
-		usable := true
-		for row, weights := range weighted {
-			for col, weight := range weights {
-				if weight > 0 {
-					db, valid := corners[row][col].At(point.Hz)
-					usable = usable && valid
-					level += db * weight
-				}
-			}
-		}
-		result[i] = CurvePoint{point.Hz, level, usable}
+	return contributing, nil
+}
+
+func (corners weightedCorners) frequencyGrid() []float64 {
+	curves := make([]Curve, len(corners)-1)
+	for i, corner := range corners[1:] {
+		curves[i] = corner.curve
 	}
-	return result, nil
+	return mergedGrid(corners[0].curve, curves...)
+}
+
+func (corners weightedCorners) weightedLevelAt(hz float64) (float64, bool) {
+	var level float64
+	usable := true
+	for _, corner := range corners {
+		db, valid := corner.curve.At(hz)
+		usable = usable && valid
+		level += db * corner.weight
+	}
+	return level, usable
 }
 
 // Comparison summarizes prediction minus measurement on the measurement grid,
@@ -134,12 +182,26 @@ type Comparison struct {
 }
 
 // Compare scores a predicted or reference curve against a measured curve in
-// the inclusive frequency band. An insufficient overlap returns an error and
-// the overlap count. Use held-out measurements to assess a calibration.
+// the inclusive frequency band. Each usable measured point with a usable
+// prediction counts toward minBins, including interpolated predictions. If
+// too few points qualify, Compare returns the count and an error. Use held-out
+// measurements to assess a calibration.
 func Compare(predicted, measured Curve, minHz, maxHz float64, minBins int) (Comparison, error) {
 	if err := validateComparison(minHz, maxHz, minBins); err != nil {
 		return Comparison{}, err
 	}
+	differences := magnitudeDifferences(predicted, measured, minHz, maxHz)
+	result := Comparison{Bins: len(differences)}
+	if result.Bins < minBins {
+		return result, errors.New("insufficient usable frequencies in comparison band")
+	}
+	slices.Sort(differences)
+	result.MedianOffsetDB = quantileSorted(differences, medianPercentile)
+	result.P95ErrorDB, result.P95ShapeErrorDB = magnitudeErrorPercentiles(differences, result.MedianOffsetDB)
+	return result, nil
+}
+
+func magnitudeDifferences(predicted, measured Curve, minHz, maxHz float64) []float64 {
 	var differences []float64
 	for _, sample := range measured {
 		if sample.Usable && sample.Hz >= minHz && sample.Hz <= maxHz {
@@ -148,22 +210,18 @@ func Compare(predicted, measured Curve, minHz, maxHz float64, minBins int) (Comp
 			}
 		}
 	}
-	result := Comparison{Bins: len(differences)}
-	if result.Bins < minBins {
-		return result, errors.New("insufficient usable frequencies in comparison band")
-	}
-	slices.Sort(differences)
-	result.MedianOffsetDB = quantileSorted(differences, medianPercentile)
+	return differences
+}
+
+func magnitudeErrorPercentiles(differences []float64, offset float64) (float64, float64) {
 	shape := make([]float64, len(differences))
 	for i, difference := range differences {
-		shape[i] = math.Abs(difference - result.MedianOffsetDB)
+		shape[i] = math.Abs(difference - offset)
 		differences[i] = math.Abs(difference)
 	}
 	slices.Sort(differences)
 	slices.Sort(shape)
-	result.P95ErrorDB = quantileSorted(differences, responsePercentile)
-	result.P95ShapeErrorDB = quantileSorted(shape, responsePercentile)
-	return result, nil
+	return quantileSorted(differences, responsePercentile), quantileSorted(shape, responsePercentile)
 }
 
 func quantileSorted(values []float64, fraction float64) float64 {

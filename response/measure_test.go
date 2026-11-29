@@ -106,6 +106,38 @@ func TestAnalyzeQualifications(t *testing.T) {
 	}
 }
 
+func TestCaptureFramesForExtendedOfflineAnalysis(t *testing.T) {
+	const period = 8192
+	stimulus, err := Sine(IR200SampleRate, period, 32, 0.1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := Options{SettlingFrames: 117, Windows: 2, Extended: true}
+	frames, err := stimulus.CaptureFrames(options)
+	if want := options.SettlingFrames + period*options.Windows; err != nil || frames != want {
+		t.Fatalf("capture frames = %d, %v, want %d", frames, err, want)
+	}
+	rate, waveform := stimulus.Waveform()
+	makeTake := func(gain float64) Capture {
+		samples := make([]float64, frames)
+		for i := range samples {
+			samples[i] = gain * waveform[i%len(waveform)]
+		}
+		return Capture{rate, [][]float64{samples}}
+	}
+	signal, silence, repeat := makeTake(1e-5), makeTake(0), makeTake(1e-5)
+	result, err := Analyze(stimulus, signal, silence, &repeat, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reading := result.Channels[0].Points[0].Reading; reading.Flags != 0 || !reading.Extended {
+		t.Fatalf("reading = %#v, want usable extended reading", reading)
+	}
+	if _, err := Analyze(stimulus, signal, silence, nil, options); err == nil {
+		t.Fatal("extended analysis accepted a missing repeat")
+	}
+}
+
 func TestSineHarmonicRatio(t *testing.T) {
 	stimulus, err := Sine(IR200SampleRate, 1024, 1000, 0.2)
 	if err != nil {
@@ -148,6 +180,45 @@ func TestRejectBadCaptureAndCancelledContext(t *testing.T) {
 	cancel()
 	if _, err := Measure(ctx, badCapture, stimulus, Options{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error %v, want cancelled context", err)
+	}
+}
+
+type analysisCancelContext struct {
+	context.Context
+	cancel context.CancelFunc
+	checks int
+}
+
+func (ctx *analysisCancelContext) Err() error {
+	ctx.checks--
+	if ctx.checks == 0 {
+		ctx.cancel()
+	}
+	return ctx.Context.Err()
+}
+
+func TestRecordingAnalyzeStopsOnCancellation(t *testing.T) {
+	stimulus, err := Sine(IR200SampleRate, 1024, 1000, 0.2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	audio := loopback(func(request CaptureRequest) (Capture, error) {
+		return Capture{request.SampleRate, [][]float64{make([]float64, request.Frames)}}, nil
+	})
+	recording, err := Record(t.Context(), audio, stimulus, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	const checksBeforeSecondSignalWindow = 6
+	analysisCtx := &analysisCancelContext{Context: ctx, cancel: cancel, checks: checksBeforeSecondSignalWindow}
+	result, err := recording.Analyze(analysisCtx)
+	if !errors.Is(err, context.Canceled) || len(result.Channels) != 0 {
+		t.Fatalf("analysis returned %d channels and %v, want no channels and context cancellation", len(result.Channels), err)
+	}
+	if analysisCtx.checks != 0 {
+		t.Fatal("analysis continued checking the context after cancellation")
 	}
 }
 
