@@ -1,11 +1,13 @@
 package main
 
 import (
+	"archive/zip"
 	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -27,7 +29,7 @@ type calibration struct {
 
 func main() {
 	flag.Usage = func() {
-		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "Usage: build-response-calibration <research-directory> <output.json.gz>")
+		_, _ = fmt.Fprintln(flag.CommandLine.Output(), "Usage: build-response-calibration <exports-directory-or-zip> <output.json.gz>")
 	}
 	flag.Parse()
 	if flag.NArg() != requiredArguments {
@@ -41,7 +43,12 @@ func main() {
 }
 
 func build(root, output string) error {
-	research := measurements(root)
+	input, closeInput, err := openExports(root)
+	if err != nil {
+		return err
+	}
+	defer closeInput()
+	research := measurements{input}
 	amps, err := research.amplifiers()
 	if err != nil {
 		return err
@@ -56,6 +63,21 @@ func build(root, output string) error {
 	}
 	data := calibration{amps.frequencies, amps.anchors, offsets, cabHz, cabinets}
 	return writeCalibration(output, data)
+}
+
+func openExports(path string) (fs.FS, func(), error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if info.IsDir() {
+		return os.DirFS(path), func() {}, nil
+	}
+	archive, err := zip.OpenReader(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	return archive, func() { _ = archive.Close() }, nil
 }
 
 func writeCalibration(output string, data calibration) error {

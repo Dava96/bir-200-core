@@ -3,9 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -37,8 +36,8 @@ type ampCalibration struct {
 }
 
 func (m measurements) amplifiers() (ampCalibration, error) {
-	path := filepath.Join(string(m), toneDirectory, "manifest.json")
-	raw, err := os.ReadFile(path)
+	path := toneDirectory + "/manifest.json"
+	raw, err := fs.ReadFile(m, path)
 	if err != nil {
 		return ampCalibration{}, err
 	}

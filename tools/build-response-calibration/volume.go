@@ -2,7 +2,7 @@ package main
 
 import (
 	"fmt"
-	"path/filepath"
+	"path"
 	"slices"
 )
 
@@ -48,7 +48,7 @@ func (m measurements) volumeOffsets(models []string) (map[string]int16, error) {
 
 func (m measurements) readVolumeSweep(directory string, sweep volumeSweep, clipped map[captureState]bool, models []string, differences map[string][]float64) error {
 	windows := make(map[referenceBin]map[string]float64)
-	if err := m.rows(filepath.Join(directory, frequencyResponse), func(r *csvRow) {
+	if err := m.rows(path.Join(directory, frequencyResponse), func(r *csvRow) {
 		test, position := r.text("test"), r.text(sweep.control)
 		if (test != sweep.sweep && test != sweep.reference) || !r.qualified(clipped) ||
 			(test == sweep.reference) != (position == referenceLevel) {

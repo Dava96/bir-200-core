@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
-	"os"
-	"path/filepath"
+	"path"
 	"strconv"
 )
 
@@ -22,7 +22,7 @@ const (
 	calibrationScale  = 100
 )
 
-type measurements string
+type measurements struct{ fs.FS }
 
 type csvRow struct {
 	indexes map[string]int
@@ -73,8 +73,7 @@ func pack(value float64) int16 {
 }
 
 func (m measurements) rows(name string, visit func(*csvRow)) error {
-	path := filepath.Join(string(m), name)
-	file, err := os.Open(path)
+	file, err := m.Open(name)
 	if err != nil {
 		return err
 	}
@@ -82,7 +81,7 @@ func (m measurements) rows(name string, visit func(*csvRow)) error {
 	reader := csv.NewReader(file)
 	header, err := reader.Read()
 	if err != nil {
-		return fmt.Errorf("%s: %w", path, err)
+		return fmt.Errorf("%s: %w", name, err)
 	}
 	indexes := make(map[string]int, len(header))
 	for i, column := range header {
@@ -95,13 +94,13 @@ func (m measurements) rows(name string, visit func(*csvRow)) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
+			return fmt.Errorf("%s: %w", name, err)
 		}
 		row := csvRow{indexes: indexes, values: values}
 		visit(&row)
 		if row.err != nil {
 			line, _ := reader.FieldPos(0)
-			return fmt.Errorf("%s:%d: %w", path, line, row.err)
+			return fmt.Errorf("%s:%d: %w", name, line, row.err)
 		}
 	}
 }
@@ -119,7 +118,7 @@ func (r *csvRow) state() captureState {
 
 func (m measurements) clipped(directory string) (map[captureState]bool, error) {
 	clipped := make(map[captureState]bool)
-	err := m.rows(filepath.Join(directory, captureSummary), func(r *csvRow) {
+	err := m.rows(path.Join(directory, captureSummary), func(r *csvRow) {
 		if r.number("peak_full_scale") >= maxCapturePeak {
 			clipped[r.state()] = true
 		}
