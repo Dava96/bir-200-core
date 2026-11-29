@@ -106,6 +106,38 @@ func TestAnalyzeQualifications(t *testing.T) {
 	}
 }
 
+func TestCaptureFramesForExtendedOfflineAnalysis(t *testing.T) {
+	const period = 8192
+	stimulus, err := Sine(IR200SampleRate, period, 32, 0.1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := Options{SettlingFrames: 117, Windows: 2, Extended: true}
+	frames, err := stimulus.CaptureFrames(options)
+	if want := options.SettlingFrames + period*options.Windows; err != nil || frames != want {
+		t.Fatalf("capture frames = %d, %v, want %d", frames, err, want)
+	}
+	rate, waveform := stimulus.Waveform()
+	makeTake := func(gain float64) Capture {
+		samples := make([]float64, frames)
+		for i := range samples {
+			samples[i] = gain * waveform[i%len(waveform)]
+		}
+		return Capture{rate, [][]float64{samples}}
+	}
+	signal, silence, repeat := makeTake(1e-5), makeTake(0), makeTake(1e-5)
+	result, err := Analyze(stimulus, signal, silence, &repeat, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reading := result.Channels[0].Points[0].Reading; reading.Flags != 0 || !reading.Extended {
+		t.Fatalf("reading = %#v, want usable extended reading", reading)
+	}
+	if _, err := Analyze(stimulus, signal, silence, nil, options); err == nil {
+		t.Fatal("extended analysis accepted a missing repeat")
+	}
+}
+
 func TestSineHarmonicRatio(t *testing.T) {
 	stimulus, err := Sine(IR200SampleRate, 1024, 1000, 0.2)
 	if err != nil {

@@ -182,8 +182,10 @@ type Comparison struct {
 }
 
 // Compare scores a predicted or reference curve against a measured curve in
-// the inclusive frequency band. An insufficient overlap returns an error and
-// the overlap count. Use held-out measurements to assess a calibration.
+// the inclusive frequency band. Each usable measured point with a usable
+// prediction counts toward minBins, including interpolated predictions. If
+// too few points qualify, Compare returns the count and an error. Use held-out
+// measurements to assess a calibration.
 func Compare(predicted, measured Curve, minHz, maxHz float64, minBins int) (Comparison, error) {
 	if err := validateComparison(minHz, maxHz, minBins); err != nil {
 		return Comparison{}, err

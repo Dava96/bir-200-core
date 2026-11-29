@@ -76,14 +76,15 @@ func MeasureSines(ctx context.Context, transport Transport, sampleRate, period i
 	return results, nil
 }
 
-// CaptureFrames returns the minimum number of frames per channel required by
-// [Analyze] for the stimulus and options.
+// CaptureFrames returns the minimum frames per channel for each take. It checks
+// the waveform, settling duration and window count. [Record] and [Analyze]
+// validate the options that govern repeat captures and qualification.
 func (s Stimulus) CaptureFrames(options Options) (int, error) {
-	_, frames, err := configure(s, options)
+	_, frames, err := configureTiming(s, options)
 	return frames, err
 }
 
-func configure(stimulus Stimulus, options Options) (Options, int, error) {
+func configureTiming(stimulus Stimulus, options Options) (Options, int, error) {
 	if len(stimulus.samples) == 0 {
 		return Options{}, 0, errors.New("stimulus has no waveform")
 	}
@@ -92,6 +93,18 @@ func configure(stimulus Stimulus, options Options) (Options, int, error) {
 	}
 	if options.Windows == 0 {
 		options.Windows = defaultWindows
+	}
+	if options.SettlingFrames < 0 || options.SettlingFrames > maxWindows*stimulus.period ||
+		options.Windows < twoSided || options.Windows > maxWindows {
+		return Options{}, 0, errors.New("invalid settling duration or window count")
+	}
+	return options, options.SettlingFrames + stimulus.period*options.Windows, nil
+}
+
+func configure(stimulus Stimulus, options Options) (Options, int, error) {
+	options, frames, err := configureTiming(stimulus, options)
+	if err != nil {
+		return Options{}, 0, err
 	}
 	if options.FloorDBFS == 0 {
 		options.FloorDBFS = primaryFloorDBFS
@@ -108,10 +121,6 @@ func configure(stimulus Stimulus, options Options) (Options, int, error) {
 	if options.ClipPeak == 0 {
 		options.ClipPeak = defaultClipPeak
 	}
-	if options.SettlingFrames < 0 || options.SettlingFrames > maxWindows*stimulus.period ||
-		options.Windows < twoSided || options.Windows > maxWindows {
-		return Options{}, 0, errors.New("invalid settling duration or window count")
-	}
 	if !finite(options.FloorDBFS) || options.FloorDBFS <= minLevelDBFS || options.FloorDBFS >= 0 ||
 		!finite(options.NoiseMarginDB) || options.NoiseMarginDB <= 0 ||
 		!finite(options.ToleranceDB) || options.ToleranceDB <= 0 ||
@@ -122,5 +131,5 @@ func configure(stimulus Stimulus, options Options) (Options, int, error) {
 	if options.Extended && !options.Repeat {
 		return Options{}, 0, errors.New("extended floor requires an independent repeat")
 	}
-	return options, options.SettlingFrames + stimulus.period*options.Windows, nil
+	return options, frames, nil
 }
