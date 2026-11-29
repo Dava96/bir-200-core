@@ -92,24 +92,35 @@ for r in rows("frequency-response.csv"):
     a["level"] = int(r["level"])
     set_point(a, "base", amp_index[float(r["frequency_hz"])], value(r, "left_vs_sent_stimulus_db"))
 
-vol = defaultdict(list)
-for prm, test in (("amp", "level"), ("solo", "solo-level")):
-    for prefix, capture in (("", "capture-summary.csv"), ("gain-60-middle/", "capture-summary.csv")):
-        invalid = {state(r) for r in rows(prefix + capture) if float(r["peak_full_scale"]) >= .98}
-        window = defaultdict(dict)
+volume_offsets = defaultdict(list)
+reference_level = "50"
+for prefix in ("", "gain-60-middle/"):
+    invalid = {state(r) for r in rows(prefix + "capture-summary.csv") if float(r["peak_full_scale"]) >= .98}
+    for parameter, control, sweep, reference in (
+        ("amp", "level", "level", "grid"),
+        ("solo", "solo_level", "solo-level", "solo"),
+    ):
+        windows = defaultdict(dict)
         for r in rows(prefix + "frequency-response.csv"):
-            if r["test"] != test or r["model"] == "THRU" or r["valid_left"] != "1" or state(r) in invalid:
+            if r["test"] not in (sweep, reference) or r["model"] == "THRU":
+                continue
+            if r["valid_left"] != "1" or state(r) in invalid:
+                continue
+            position = r[control]
+            if (r["test"] == reference) != (position == reference_level):
                 continue
             hz = float(r["frequency_hz"])
             if 100 <= hz <= 4000:
-                name, mode, _, gain, level, solo = state(r)
-                position = level if prm == "amp" else solo
-                window[name,mode,gain,hz][position] = float(r["output_left_dbfs"])
-        for (name, mode, _, _), data in window.items():
-            for position, db in data.items():
-                if "50" in data:
-                    vol[f"{names.index(name)}/{modes.index(mode)}/{prm}/{position}"].append(db - data["50"])
-volume = {k: scaled(median(v)) for k,v in vol.items()}
+                reference_state = state({**r, control: reference_level})
+                windows[reference_state, hz][position] = float(r["output_left_dbfs"])
+        for (reference_state, _), samples in windows.items():
+            if reference_level not in samples or len(samples) < 2:
+                continue
+            name, mode, *_ = reference_state
+            profile = f"{names.index(name)}/{modes.index(mode)}/{parameter}"
+            for position, db in samples.items():
+                volume_offsets[f"{profile}/{position}"].append(db - samples[reference_level])
+volume = {key: scaled(median(offsets)) for key, offsets in volume_offsets.items()}
 
 cab_raw = defaultdict(list)
 for r in rows("dense-response-retest/dense-factory-cabinet-responses.csv"):

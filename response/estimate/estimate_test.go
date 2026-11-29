@@ -97,3 +97,54 @@ func TestPatchWithCalibratedAmpAndNoCabinets(t *testing.T) {
 		t.Fatal("expected only the amp estimate")
 	}
 }
+
+func TestPatchUsesMeasuredLevelOffsets(t *testing.T) {
+	const (
+		referenceGain  = 60
+		referenceLevel = 50
+		frequencyHz    = 1001.2939
+		toleranceDB    = 0.001
+	)
+	for _, test := range []struct {
+		name       string
+		parameter  amp.Parameter
+		position   int
+		solo       bool
+		expectedDB float64
+	}{
+		{name: "amp level", parameter: amp.Level, position: 25, expectedDB: -15.66},
+		{name: "solo level", parameter: amp.SoloLevel, position: 75, solo: true, expectedDB: 5.63},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var amplifier amp.Block
+			for parameter, value := range map[amp.Parameter]int{
+				amp.ModelType: int(amp.Natural), amp.GainSwitch: int(amp.GainMiddle),
+				amp.Gain: referenceGain, amp.Level: referenceLevel, amp.SoloLevel: referenceLevel,
+				amp.Bass: referenceLevel, amp.Middle: referenceLevel, amp.Treble: referenceLevel,
+			} {
+				if err := amplifier.Set(parameter, value); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := amplifier.SetSoloEnabled(test.solo); err != nil {
+				t.Fatal(err)
+			}
+			reference, err := estimate.Patch(&amplifier, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := amplifier.Set(test.parameter, test.position); err != nil {
+				t.Fatal(err)
+			}
+			adjusted, err := estimate.Patch(&amplifier, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before, refOK := reference.Amp.At(frequencyHz)
+			after, adjustedOK := adjusted.Amp.At(frequencyHz)
+			if actual := after - before; !refOK || !adjustedOK || math.Abs(actual-test.expectedDB) > toleranceDB {
+				t.Fatalf("measured offset = %.2f dB, want %.2f dB", actual, test.expectedDB)
+			}
+		})
+	}
+}
