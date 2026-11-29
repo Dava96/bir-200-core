@@ -137,8 +137,8 @@ type Comparison struct {
 // the inclusive frequency band. An insufficient overlap returns an error and
 // the overlap count. Use held-out measurements to assess a calibration.
 func Compare(predicted, measured Curve, minHz, maxHz float64, minBins int) (Comparison, error) {
-	if !finite(minHz) || !finite(maxHz) || minHz < 0 || maxHz < minHz || minBins < 1 {
-		return Comparison{}, errors.New("invalid comparison band or minimum bin count")
+	if err := validateComparison(minHz, maxHz, minBins); err != nil {
+		return Comparison{}, err
 	}
 	var differences []float64
 	for _, sample := range measured {
@@ -174,4 +174,11 @@ func quantileSorted(values []float64, fraction float64) float64 {
 
 func blend(first, last, fraction float64) float64 {
 	return first + (last-first)*fraction
+}
+
+func validateComparison(minHz, maxHz float64, minBins int) error {
+	if !finite(minHz) || !finite(maxHz) || minHz < 0 || maxHz < minHz || minBins < 1 {
+		return errors.New("invalid comparison band or minimum bin count")
+	}
+	return nil
 }

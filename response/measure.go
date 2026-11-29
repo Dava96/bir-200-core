@@ -52,16 +52,18 @@ type Transport interface {
 // settling period, three analysis windows and the primary research thresholds.
 // Supply nonzero values to override the corresponding defaults. SettlingFrames
 // is measured from playback start. Repeat requests an independent second run.
+// PhaseToleranceDegrees defaults to five degrees for stereo phase checks.
 // Extended admits eligible 20–40 Hz bins at the lower floor only with Repeat.
 type Options struct {
-	SettlingFrames int
-	Windows        int
-	FloorDBFS      float64
-	NoiseMarginDB  float64
-	ToleranceDB    float64
-	ClipPeak       float64
-	Repeat         bool
-	Extended       bool
+	SettlingFrames        int
+	Windows               int
+	FloorDBFS             float64
+	NoiseMarginDB         float64
+	ToleranceDB           float64
+	ClipPeak              float64
+	PhaseToleranceDegrees float64
+	Repeat                bool
+	Extended              bool
 }
 
 // Flags identifies why an individual reading was rejected. Multiple flags can
@@ -121,12 +123,14 @@ type Channel struct {
 }
 
 // Result describes the measurement at the specified sample rate and exact
-// stimulus peak and RMS, with one result per recorded channel.
+// stimulus peak and RMS, with one result per recorded channel. Stereo is the
+// relative A/B response of the first two channels, if both were recorded.
 type Result struct {
 	SampleRate   int
 	StimulusPeak float64
 	StimulusRMS  float64
 	Channels     []Channel
+	Stereo       StereoCurve
 }
 
 // Measure captures silence, the stimulus and an optional independent repeat of
@@ -210,14 +214,29 @@ func Analyze(stimulus Stimulus, signal, silence Capture, repeat *Capture, option
 			bins = append(bins, order*bins[0])
 		}
 	}
-	input := spectra(stimulus.samples, stimulus.bins, stimulus.period, 0, 1)
-	result := Result{stimulus.rate, stimulus.peak, stimulus.RMS(), make([]Channel, len(signal.Channels))}
+	input := spectra(stimulus.samples, stimulus.bins, stimulus.period, 0, 1, nil)
+	result := Result{
+		SampleRate: stimulus.rate, StimulusPeak: stimulus.peak, StimulusRMS: stimulus.RMS(),
+		Channels: make([]Channel, len(signal.Channels)),
+	}
+	var phases, repeatPhases [stereoChannels][]complex128
 	for i, samples := range signal.Channels {
 		var repeated []float64
 		if repeat != nil {
 			repeated = repeat.Channels[i][:frames]
 		}
-		result.Channels[i] = analyzeChannel(stimulus, bins, input, samples[:frames], silence.Channels[i][:frames], repeated, options)
+		var phase, repeatPhase []complex128
+		if i < stereoChannels && len(signal.Channels) >= stereoChannels {
+			phase = make([]complex128, len(bins)*options.Windows)
+			if repeat != nil {
+				repeatPhase = make([]complex128, len(phase))
+			}
+			phases[i], repeatPhases[i] = phase, repeatPhase
+		}
+		result.Channels[i] = analyzeChannel(stimulus, bins, input, samples[:frames], silence.Channels[i][:frames], repeated, options, phase, repeatPhase)
+	}
+	if len(signal.Channels) >= stereoChannels {
+		result.Stereo = stereoCurve(result.Channels[0], result.Channels[1], phases, repeatPhases, options)
 	}
 	return result, nil
 }
@@ -241,6 +260,9 @@ func configure(stimulus Stimulus, options Options) (Options, int, error) {
 	if options.ToleranceDB == 0 {
 		options.ToleranceDB = defaultToleranceDB
 	}
+	if options.PhaseToleranceDegrees == 0 {
+		options.PhaseToleranceDegrees = defaultPhaseToleranceDegrees
+	}
 	if options.ClipPeak == 0 {
 		options.ClipPeak = defaultClipPeak
 	}
@@ -251,7 +273,8 @@ func configure(stimulus Stimulus, options Options) (Options, int, error) {
 	if !finite(options.FloorDBFS) || options.FloorDBFS <= minLevelDBFS || options.FloorDBFS >= 0 ||
 		!finite(options.NoiseMarginDB) || options.NoiseMarginDB <= 0 ||
 		!finite(options.ToleranceDB) || options.ToleranceDB <= 0 ||
-		!finite(options.ClipPeak) || options.ClipPeak <= 0 || options.ClipPeak > 1 {
+		!finite(options.ClipPeak) || options.ClipPeak <= 0 || options.ClipPeak > 1 ||
+		!finite(options.PhaseToleranceDegrees) || options.PhaseToleranceDegrees <= 0 || options.PhaseToleranceDegrees >= halfRevolutionDegrees {
 		return Options{}, 0, errors.New("invalid measurement thresholds")
 	}
 	if options.Extended && !options.Repeat {
@@ -284,7 +307,7 @@ type spectralBin struct {
 	level, spread float64
 }
 
-func spectra(samples []float64, bins []int, period, settle, windows int) []spectralBin {
+func spectra(samples []float64, bins []int, period, settle, windows int, phases []complex128) []spectralBin {
 	values := make([]float64, len(bins)*windows)
 	spectrum := make([]complex128, period)
 	for window := range windows {
@@ -294,7 +317,11 @@ func spectra(samples []float64, bins []int, period, settle, windows int) []spect
 		}
 		fft(spectrum)
 		for i, bin := range bins {
-			magnitude := twoSided * cmplx.Abs(spectrum[bin]) / float64(period)
+			amplitude := cmplx.Abs(spectrum[bin])
+			if phases != nil && amplitude > 0 {
+				phases[i*windows+window] = spectrum[bin] / complex(amplitude, 0)
+			}
+			magnitude := twoSided * amplitude / float64(period)
 			values[i*windows+window] = max(minLevelDBFS, amplitudeDecibels*math.Log10(magnitude))
 		}
 	}
@@ -308,12 +335,12 @@ func spectra(samples []float64, bins []int, period, settle, windows int) []spect
 	return result
 }
 
-func analyzeChannel(stimulus Stimulus, bins []int, input []spectralBin, signal, silence, repeat []float64, options Options) Channel {
-	signalBins := spectra(signal, bins, stimulus.period, options.SettlingFrames, options.Windows)
-	noiseBins := spectra(silence, bins, stimulus.period, options.SettlingFrames, options.Windows)
+func analyzeChannel(stimulus Stimulus, bins []int, input []spectralBin, signal, silence, repeat []float64, options Options, phase, repeatPhase []complex128) Channel {
+	signalBins := spectra(signal, bins, stimulus.period, options.SettlingFrames, options.Windows, phase)
+	noiseBins := spectra(silence, bins, stimulus.period, options.SettlingFrames, options.Windows, nil)
 	var repeatBins []spectralBin
 	if repeat != nil {
-		repeatBins = spectra(repeat, bins, stimulus.period, options.SettlingFrames, options.Windows)
+		repeatBins = spectra(repeat, bins, stimulus.period, options.SettlingFrames, options.Windows, repeatPhase)
 	}
 	var channel Channel
 	for _, capture := range [][]float64{signal, silence, repeat} {
