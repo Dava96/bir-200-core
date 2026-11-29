@@ -4,7 +4,13 @@ The bundled calibration was derived from USB bench captures on one BOSS IR-200 o
 
 ## Rebuild the calibration
 
-The [bench archive and tools](../../tools/response-bench/README.md) explain how to rebuild the bundled asset from the original processed exports or repeat the capture on hardware. The Go generator reads the following files from an extracted or freshly captured dataset.
+The committed gzip asset lets a clean checkout build and test the estimator. Rebuilding that asset requires the original processed bench exports, which are outside this repository. The generator packages those exports and has no hardware capture step.
+
+From the repository root, pass the directory containing the exports to the Go command.
+
+```sh
+go run ./tools/build-response-calibration /path/to/bench-exports response/estimate/calibration.json.gz
+```
 
 | Path relative to the input directory | Contents |
 | --- | --- |
@@ -19,7 +25,7 @@ The bundled asset contains 103 amp frequencies, 237 amp anchors, 266 volume anch
 
 ## Repeat the bench measurements
 
-Follow the [capture commands](../../tools/response-bench/README.md#repeat-the-captures) for the original Windows method. The [response measurement API](../README.md) and its [Windows USB audio adapter](../wasapi/README.md) also support independent measurements.
+Use the [response measurement API](../README.md) and its [Windows USB audio adapter](../wasapi/README.md). Repeating the experiment produces fresh measurements. Rebuilding the same asset requires the original exports.
 
 - **Amp baseline.** Route identical signals to both USB DRY channels and capture stereo EFX at 44.1 kHz. Put both cabinets and ambience in THRU and disable patch EQ, send/return, and noise suppression. Use the 103-tone, 8,192-sample broadband grid at 0.020 full-scale peak. Record THRU and every amp at Gain 0, 20, 60, 90, and 120 in LOW, MIDDLE, and HIGH. Reference settings use Level, Solo Level, Bass, Middle, and Treble at 50. Measure silence and repeat reference captures.
 - **Levels.** Sweep Level and Solo Level independently at 0, 25, 75, and 100 for Gain 20 LOW, 60 MIDDLE, and 120 HIGH. Keep Solo off for the Level sweeps and on for the Solo Level sweeps. Use the corresponding level-50 gain grid or Solo capture as the reference. Keep the other level control at 50. Reject captures with peaks at or above 0.98 full scale. The generator takes the median of the qualified differences from 100 Hz to 4 kHz.
