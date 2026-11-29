@@ -4,6 +4,8 @@ Shared Go library for the [BIR-200 desktop editor](https://github.com/Dava96/bir
 
 Use the [pedal package](pedal/README.md) to audition live edits, save patches and back up or restore a complete IR-200 over USB MIDI.
 
+Use the [response package](response/README.md) to measure the current audio path with a host audio adapter, qualify stereo response bins and validate a calibrated magnitude preview.
+
 ## Backup editing
 
 Use `backup.Decode` to open an IR Loader export. System and table setters update the file in place. To edit a patch, call `File.Patch(memory)`, edit the returned patch, and call `File.SetPatch(memory, patch)` before `File.Encode()`. The codec preserves unknown top-level sections, unknown patch blocks, empty IR slots, and existing encrypted coefficients. Encoding produces equivalent JSON and may change whitespace and object key order.

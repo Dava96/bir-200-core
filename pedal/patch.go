@@ -132,21 +132,29 @@ func encode(p *bank.Patch) (snapshot, error) {
 // unsaved edits. It returns an error if the selected memory differs between
 // the start and end of the read.
 func (s *Session) ReadLive(ctx context.Context) (int, *bank.Patch, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	n, err := s.selection(ctx)
+	n, data, err := s.readLiveSnapshot(ctx)
 	if err != nil {
-		return 0, nil, err
-	}
-	data, err := s.snapshot(ctx, editBuffer)
-	if err != nil {
-		return 0, nil, err
-	}
-	if err = s.checkSelection(ctx, n); err != nil {
 		return 0, nil, err
 	}
 	p, err := data.decode()
 	return n, p, err
+}
+
+func (s *Session) readLiveSnapshot(ctx context.Context) (int, snapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n, err := s.selection(ctx)
+	if err != nil {
+		return 0, snapshot{}, err
+	}
+	data, err := s.snapshot(ctx, editBuffer)
+	if err != nil {
+		return 0, snapshot{}, err
+	}
+	if err = s.checkSelection(ctx, n); err != nil {
+		return 0, snapshot{}, err
+	}
+	return n, data, nil
 }
 
 // ReadMemory reads the stored patch at memory, from 1 to 128, without
