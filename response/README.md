@@ -2,6 +2,8 @@
 
 Use this package to measure stereo magnitude, gain relative to a reference, or harmonic content at a chosen input drive. The package generates normalized audio and analyzes recordings. A host audio adapter supplies the playback and recording.
 
+Use the [patch estimator](estimate/README.md) for an offline estimate from amp and cabinet settings.
+
 ## Capture the response
 
 On Windows, use the optional [IR-200 USB audio connector](wasapi/README.md) to capture directly from the pedal.
