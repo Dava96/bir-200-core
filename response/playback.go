@@ -26,14 +26,13 @@ const (
 	crestTrials     = 8
 	phaseSeed       = 2040
 	phaseStream     = 1
-	twoSided        = 2
 	minPeriod       = 8
 	maxPeriod       = 1 << 20
 	minInputDBFS    = -200
 )
 
-// Stimulus contains a fixed periodic mono waveform and its excited FFT bins.
-// The zero value is invalid. Create a stimulus with one of the constructors.
+// Stimulus is the periodic mono test signal played into the audio path. It
+// holds one period of PCM and the FFT bins to measure. The zero value is invalid.
 type Stimulus struct {
 	rate, period int
 	bins         []int
@@ -75,11 +74,15 @@ func logBins(minHz, maxHz float64, count, period int) []int {
 // FocusedBass creates a 30-tone multisine at 20.19 to 39.70 Hz using a
 // 131,072-frame period at the IR-200 sample rate. Peak uses the units of [Broadband].
 func FocusedBass(peak float64) (Stimulus, error) {
+	return Multisine(IR200SampleRate, bassPeriod, focusedBassBins(), peak)
+}
+
+func focusedBassBins() []int {
 	var bins []int
 	for bin := bassFirstBin; bin <= bassLastBin; bin += bassBinStep {
 		bins = append(bins, bin)
 	}
-	return Multisine(IR200SampleRate, bassPeriod, bins, peak)
+	return bins
 }
 
 // Sine creates a single-tone stimulus at the closest FFT bin to hz.
@@ -118,6 +121,15 @@ func Multisine(sampleRate, period int, bins []int, peak float64) (Stimulus, erro
 	if !finite(peak) || peak <= 0 || peak > 1 {
 		return Stimulus{}, errors.New("stimulus peak must be in (0, 1]")
 	}
+	samples, unscaledPeak := lowestPeakWaveform(period, bins)
+	if amplitudeDecibels*math.Log10(twoSided*(peak/unscaledPeak)) <= minInputDBFS {
+		return Stimulus{}, errors.New("stimulus bins must exceed -200 dBFS")
+	}
+	scaleToPeak(samples, unscaledPeak, peak)
+	return Stimulus{sampleRate, period, slices.Clone(bins), samples, peak}, nil
+}
+
+func lowestPeakWaveform(period int, bins []int) ([]float64, float64) {
 	samples := make([]float64, period)
 	spectrum := make([]complex128, period)
 	random := rand.New(rand.NewPCG(phaseSeed, phaseStream))
@@ -127,68 +139,61 @@ func Multisine(sampleRate, period int, bins []int, peak float64) (Stimulus, erro
 	}
 	bestPeak := math.Inf(1)
 	for range trials {
-		clear(spectrum)
-		for _, bin := range bins {
-			coefficient := cmplx.Rect(1, twoSided*math.Pi*random.Float64())
-			spectrum[bin] = coefficient
-			spectrum[period-bin] = cmplx.Conj(coefficient)
-		}
+		fillRandomPhaseSpectrum(spectrum, bins, random)
 		fft(spectrum)
-		var candidatePeak float64
-		for _, sample := range spectrum {
-			candidatePeak = max(candidatePeak, math.Abs(real(sample)))
-		}
+		candidatePeak := realSignalPeak(spectrum)
 		if candidatePeak < bestPeak {
 			bestPeak = candidatePeak
-			for i, sample := range spectrum {
-				samples[i] = real(sample)
-			}
+			copyRealSignal(samples, spectrum)
 		}
 	}
-	if amplitudeDecibels*math.Log10(twoSided*(peak/bestPeak)) <= minInputDBFS {
-		return Stimulus{}, errors.New("stimulus bins must exceed -200 dBFS")
+	return samples, bestPeak
+}
+
+func fillRandomPhaseSpectrum(spectrum []complex128, bins []int, random *rand.Rand) {
+	clear(spectrum)
+	for _, bin := range bins {
+		coefficient := cmplx.Rect(1, twoSided*math.Pi*random.Float64())
+		spectrum[bin] = coefficient
+		spectrum[len(spectrum)-bin] = cmplx.Conj(coefficient)
 	}
+}
+
+func realSignalPeak(signal []complex128) float64 {
+	var peak float64
+	for _, sample := range signal {
+		peak = max(peak, math.Abs(real(sample)))
+	}
+	return peak
+}
+
+func copyRealSignal(samples []float64, signal []complex128) {
+	for i, sample := range signal {
+		samples[i] = real(sample)
+	}
+}
+
+func scaleToPeak(samples []float64, unscaledPeak, targetPeak float64) {
 	for i := range samples {
-		samples[i] = (samples[i] / bestPeak) * peak
+		samples[i] = (samples[i] / unscaledPeak) * targetPeak
 	}
-	return Stimulus{sampleRate, period, slices.Clone(bins), samples, peak}, nil
 }
 
 // Frequencies returns the excited frequencies in ascending order in Hz.
 func (s Stimulus) Frequencies() []float64 {
 	hz := make([]float64, len(s.bins))
 	for i, bin := range s.bins {
-		hz[i] = float64(bin) * float64(s.rate) / float64(s.period)
+		hz[i] = s.binFrequency(bin)
 	}
 	return hz
 }
 
-func finite(value float64) bool {
-	return !math.IsNaN(value) && !math.IsInf(value, 0)
+func (s Stimulus) binFrequency(bin int) float64 {
+	return float64(bin) * float64(s.rate) / float64(s.period)
 }
 
-func fft(samples []complex128) {
-	for i, reversed := 1, 0; i < len(samples); i++ {
-		bit := len(samples) >> 1
-		for ; reversed&bit != 0; bit >>= 1 {
-			reversed ^= bit
-		}
-		reversed ^= bit
-		if i < reversed {
-			samples[i], samples[reversed] = samples[reversed], samples[i]
-		}
-	}
-	for size := twoSided; size <= len(samples); size *= twoSided {
-		half := size / twoSided
-		for column := range half {
-			rotation := cmplx.Rect(1, -twoSided*math.Pi*float64(column)/float64(size))
-			for i := column; i < len(samples); i += size {
-				odd := samples[i+half] * rotation
-				even := samples[i]
-				samples[i], samples[i+half] = even+odd, even-odd
-			}
-		}
-	}
+func finite(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
 }
 
 func validateStimulus(sampleRate, period int, bins []int) error {
@@ -198,12 +203,15 @@ func validateStimulus(sampleRate, period int, bins []int) error {
 	if len(bins) == 0 {
 		return errors.New("stimulus needs at least one bin")
 	}
+	return validateExcitedBins(bins, period)
+}
+
+func validateExcitedBins(bins []int, period int) error {
 	for i, bin := range bins {
 		if bin <= 0 || bin >= period/twoSided || (i > 0 && bin <= bins[i-1]) {
 			return fmt.Errorf("invalid stimulus bin %d", bin)
 		}
 	}
-
 	return nil
 }
 
@@ -214,23 +222,38 @@ func FromPCM(sampleRate int, samples []float64, bins []int) (Stimulus, error) {
 	if err := validateStimulus(sampleRate, len(samples), bins); err != nil {
 		return Stimulus{}, err
 	}
-	var peak float64
-	for _, sample := range samples {
-		if !finite(sample) || math.Abs(sample) > 1 {
-			return Stimulus{}, errors.New("stimulus contains invalid normalized PCM")
-		}
-		peak = max(peak, math.Abs(sample))
-	}
-	input, err := spectra(context.Background(), samples, bins, len(samples), 0, 1, nil)
+	peak, err := normalizedPCMPeak(samples)
 	if err != nil {
 		return Stimulus{}, err
 	}
-	for i, spectrum := range input {
-		if spectrum.level <= minInputDBFS {
-			return Stimulus{}, fmt.Errorf("stimulus bin %d has no measurable input", bins[i])
-		}
+	if err := validateInputLevels(samples, bins); err != nil {
+		return Stimulus{}, err
 	}
 	return Stimulus{sampleRate, len(samples), slices.Clone(bins), slices.Clone(samples), peak}, nil
+}
+
+func normalizedPCMPeak(samples []float64) (float64, error) {
+	var peak float64
+	for _, sample := range samples {
+		if !finite(sample) || math.Abs(sample) > 1 {
+			return 0, errors.New("stimulus contains invalid normalized PCM")
+		}
+		peak = max(peak, math.Abs(sample))
+	}
+	return peak, nil
+}
+
+func validateInputLevels(samples []float64, bins []int) error {
+	input, err := spectra(context.Background(), samples, bins, len(samples), 0, 1, nil)
+	if err != nil {
+		return err
+	}
+	for i, spectrum := range input {
+		if spectrum.level <= minInputDBFS {
+			return fmt.Errorf("stimulus bin %d has no measurable input", bins[i])
+		}
+	}
+	return nil
 }
 
 // Waveform returns a copy of one period of normalized mono PCM and its sample rate.
@@ -243,9 +266,13 @@ func (s Stimulus) RMS() float64 {
 	if len(s.samples) == 0 {
 		return 0
 	}
+	return math.Sqrt(sumSquares(s.samples) / float64(len(s.samples)))
+}
+
+func sumSquares(samples []float64) float64 {
 	var sum float64
-	for _, sample := range s.samples {
+	for _, sample := range samples {
 		sum += sample * sample
 	}
-	return math.Sqrt(sum / float64(len(s.samples)))
+	return sum
 }

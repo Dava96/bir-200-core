@@ -4,7 +4,7 @@ Use this package to measure stereo magnitude, gain relative to a reference, or h
 
 ## Capture the response
 
-On IR-200 USB, route playback to **DRY** and record **EFX** at 44.1 kHz. The adapter implements the [Transport](measure.go) interface. Duplicate the mono stimulus to both playback channels for the stereo routing used in the research. Play the period continuously for the requested frame count, using zeros for the silence request. Return normalized deinterleaved PCM with the same channel order, clock and gain for every request. Align frame zero with playback start. The settling interval must cover transport latency and the time for the patch to reach a steady output. Keep monitoring feedback out of the route. An adapter should report device errors and audio dropouts.
+On IR-200 USB, route playback to **DRY** and record **EFX** at 44.1 kHz. The adapter implements the [Transport](capture.go) interface. Duplicate the mono stimulus to both playback channels for the stereo routing used in the research. Play the period continuously for the requested frame count, using zeros for the silence request. Return normalized deinterleaved PCM with the same channel order, clock and gain for every request. Align frame zero with playback start. The settling interval must cover transport latency and the time for the patch to reach a steady output. Keep monitoring feedback out of the route. An adapter should report device errors and audio dropouts.
 
 For a current patch, use the MIDI session's [MeasureLive](../pedal/response.go) method. It reads the selected memory and live edit buffer before and after the audio capture. It sends MIDI read requests and issues no patch writes or recalls. Keep the pedal controls, effects, audio routing and system settings fixed throughout capture. A front-panel or other host change that gets reversed during capture can escape the endpoint check.
 
@@ -24,7 +24,9 @@ left := measured.Channels[0].Curve()
 
 Use Measure with an audio-only setup. For pre-recorded PCM, obtain one period with Stimulus.Waveform and the required capture duration with Stimulus.CaptureFrames, then pass the stimulus recording and a matched silence recording to Analyze. To compare two captures, keep the stimulus, route and host gain identical and subtract a measured reference with Curve.Relative. A THRU reference can remove the common capture path from the displayed magnitude. When testing a preset at more than one drive, capture each drive separately.
 
-## Choose the stimulus
+## Choose the playback signal
+
+A Stimulus specifies the mono PCM to play and the FFT bins to measure.
 
 | Stimulus | Coverage | Use |
 | --- | --- | --- |
