@@ -96,7 +96,8 @@ func analyze(ctx context.Context, stimulus Stimulus, signal, silence Capture, re
 			bins = append(bins, order*bins[0])
 		}
 	}
-	input, err := spectra(ctx, stimulus.samples, stimulus.bins, stimulus.period, 0, 1, nil)
+	plan := newFFTPlan(stimulus.period, true)
+	input, err := plan.spectra(ctx, stimulus.samples, stimulus.bins, 0, 1, nil)
 	if err != nil {
 		return Result{}, err
 	}
@@ -118,7 +119,7 @@ func analyze(ctx context.Context, stimulus Stimulus, signal, silence Capture, re
 			}
 			phases[i], repeatPhases[i] = phase, repeatPhase
 		}
-		channel, err := analyzeChannel(ctx, stimulus, bins, input, samples[:frames], silence.Channels[i][:frames], repeated, options, phase, repeatPhase)
+		channel, err := analyzeChannel(ctx, stimulus, bins, input, samples[:frames], silence.Channels[i][:frames], repeated, options, phase, repeatPhase, &plan)
 		if err != nil {
 			return Result{}, err
 		}
@@ -133,18 +134,18 @@ func analyze(ctx context.Context, stimulus Stimulus, signal, silence Capture, re
 	return result, nil
 }
 
-func analyzeChannel(ctx context.Context, stimulus Stimulus, bins []int, input []spectralBin, signal, silence, repeat []float64, options Options, phase, repeatPhase []complex128) (Channel, error) {
-	signalBins, err := spectra(ctx, signal, bins, stimulus.period, options.SettlingFrames, options.Windows, phase)
+func analyzeChannel(ctx context.Context, stimulus Stimulus, bins []int, input []spectralBin, signal, silence, repeat []float64, options Options, phase, repeatPhase []complex128, plan *fftPlan) (Channel, error) {
+	signalBins, err := plan.spectra(ctx, signal, bins, options.SettlingFrames, options.Windows, phase)
 	if err != nil {
 		return Channel{}, err
 	}
-	noiseBins, err := spectra(ctx, silence, bins, stimulus.period, options.SettlingFrames, options.Windows, nil)
+	noiseBins, err := plan.spectra(ctx, silence, bins, options.SettlingFrames, options.Windows, nil)
 	if err != nil {
 		return Channel{}, err
 	}
 	var repeatBins []spectralBin
 	if repeat != nil {
-		repeatBins, err = spectra(ctx, repeat, bins, stimulus.period, options.SettlingFrames, options.Windows, repeatPhase)
+		repeatBins, err = plan.spectra(ctx, repeat, bins, options.SettlingFrames, options.Windows, repeatPhase)
 		if err != nil {
 			return Channel{}, err
 		}

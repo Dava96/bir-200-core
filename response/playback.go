@@ -131,7 +131,8 @@ func Multisine(sampleRate, period int, bins []int, peak float64) (Stimulus, erro
 
 func lowestPeakWaveform(period int, bins []int) ([]float64, float64) {
 	samples := make([]float64, period)
-	spectrum := make([]complex128, period)
+	plan := newFFTPlan(period, len(bins) > 1)
+	spectrum := plan.scratch
 	random := rand.New(rand.NewPCG(phaseSeed, phaseStream))
 	trials := 1
 	if len(bins) > 1 {
@@ -140,7 +141,7 @@ func lowestPeakWaveform(period int, bins []int) ([]float64, float64) {
 	bestPeak := math.Inf(1)
 	for range trials {
 		fillRandomPhaseSpectrum(spectrum, bins, random)
-		fft(spectrum)
+		plan.transform()
 		candidatePeak := realSignalPeak(spectrum)
 		if candidatePeak < bestPeak {
 			bestPeak = candidatePeak
@@ -244,7 +245,8 @@ func normalizedPCMPeak(samples []float64) (float64, error) {
 }
 
 func validateInputLevels(samples []float64, bins []int) error {
-	input, err := spectra(context.Background(), samples, bins, len(samples), 0, 1, nil)
+	plan := newFFTPlan(len(samples), false)
+	input, err := plan.spectra(context.Background(), samples, bins, 0, 1, nil)
 	if err != nil {
 		return err
 	}
