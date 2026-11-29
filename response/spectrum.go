@@ -18,9 +18,10 @@ type spectralBin struct {
 	level, spread float64
 }
 
-func spectra(ctx context.Context, samples []float64, bins []int, period, settle, windows int, phases []complex128) ([]spectralBin, error) {
+func (plan *fftPlan) spectra(ctx context.Context, samples []float64, bins []int, settle, windows int, phases []complex128) ([]spectralBin, error) {
 	values := make([]float64, len(bins)*windows)
-	spectrum := make([]complex128, period)
+	spectrum := plan.scratch
+	period := len(spectrum)
 	for window := range windows {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -29,7 +30,7 @@ func spectra(ctx context.Context, samples []float64, bins []int, period, settle,
 		for i, sample := range samples[start : start+period] {
 			spectrum[i] = complex(sample, 0)
 		}
-		fft(spectrum)
+		plan.transform()
 		for i, bin := range bins {
 			amplitude := cmplx.Abs(spectrum[bin])
 			if phases != nil && amplitude > 0 {
@@ -47,6 +48,44 @@ func spectra(ctx context.Context, samples []float64, bins []int, period, settle,
 		result[i] = spectralBin{median, sorted[windows-1] - sorted[0]}
 	}
 	return result, nil
+}
+
+type fftPlan struct {
+	scratch   []complex128
+	rotations []complex128
+}
+
+func newFFTPlan(period int, cacheRotations bool) fftPlan {
+	plan := fftPlan{scratch: make([]complex128, period)}
+	if cacheRotations {
+		plan.rotations = make([]complex128, period/twoSided)
+		for column := range plan.rotations {
+			plan.rotations[column] = cmplx.Rect(1, -twoSided*math.Pi*float64(column)/float64(period))
+		}
+	}
+	return plan
+}
+
+func (plan *fftPlan) transform() {
+	samples := plan.scratch
+	if plan.rotations == nil {
+		fft(samples)
+		return
+	}
+	reorderByReversedBits(samples)
+	for size := twoSided; size <= len(samples); size *= twoSided {
+		half := size / twoSided
+		stride := len(samples) / size
+		for start := 0; start < len(samples); start += size {
+			block := samples[start : start+size]
+			even, odd := block[:half], block[half:]
+			for column := range even {
+				value := odd[column] * plan.rotations[column*stride]
+				original := even[column]
+				even[column], odd[column] = original+value, original-value
+			}
+		}
+	}
 }
 
 func fft(samples []complex128) {
