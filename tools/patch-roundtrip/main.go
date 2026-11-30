@@ -124,7 +124,7 @@ func run(args []string) error {
 	case "plan":
 		domain := flags.String("domain", "", "amp, noise, loop, cabinet, eq, or ambience")
 		profile := flags.String("profile", patchroundtrip.Smoke, "smoke or full")
-		baseline := flags.String("baseline", "", "original ALB; omit for a synthetic fixture")
+		baseline := flags.String("baseline", "", "original ALB; omit to use the committed FRESH.alb fixture")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
 		}

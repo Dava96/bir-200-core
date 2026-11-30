@@ -152,7 +152,12 @@ func TestVerifyReportsUnexpectedChanges(t *testing.T) {
 	sample := requirePlan(t, original, "amp", Smoke).Banks[0]
 	t.Run("stored byte", func(t *testing.T) {
 		candidate := editedBank(t, original, "amp", sample)
-		candidate.UserPatch[0]["PATCH%AMP"][0] = "01"
+		model := &candidate.UserPatch[0]["PATCH%AMP"][0]
+		if *model == "01" {
+			*model = "00"
+		} else {
+			*model = "01"
+		}
 		if err := Verify(original, candidate, "amp", sample); err == nil || !strings.Contains(err.Error(), "memory 001 PATCH%AMP[0]") {
 			t.Fatalf("unexpected result: %v", err)
 		}
@@ -164,6 +169,18 @@ func TestVerifyReportsUnexpectedChanges(t *testing.T) {
 			t.Fatalf("unexpected result: %v", err)
 		}
 	})
+}
+
+func TestPatchEditPreservesUnknownBlock(t *testing.T) {
+	original := requireFixture(t, false)
+	bank := requirePlan(t, original, "amp", Smoke).Banks[0]
+	record := original.UserPatch[bank.Rows[0].Memory-1]
+	const unknown = "PATCH%ROUNDTRIP_SENTINEL"
+	record[unknown] = []string{"5A"}
+	edited := editedBank(t, original, "amp", bank)
+	if err := Verify(original, edited, "amp", bank); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestUnknownNullSectionCannotBeReplaced(t *testing.T) {

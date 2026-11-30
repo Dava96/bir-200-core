@@ -15,7 +15,18 @@ go run ./tools/patch-roundtrip plan -domain ambience -profile smoke -dir C:/Temp
 go run ./tools/patch-roundtrip verify -dir C:/Temp/ir200-ambience
 ```
 
-Run the second command after the desktop has edited and saved every case in `plan.json`. The generated `original.alb` is the immutable reference. The `bank-*.alb` files initially contain copies for editing. To supply an existing complete revision 0000 file, add `-baseline PATH` when creating the plan. Without that flag, the command uses synthetic data.
+Run the second command after the desktop has edited and saved every case in `plan.json`. The generated `original.alb` is the immutable reference. The `bank-*.alb` files initially contain copies for editing. To supply an existing complete revision 0000 file, add `-baseline PATH` when creating the plan. Without that flag, the command uses the committed [FRESH.alb fixture](../../internal/patchroundtrip/testdata/FRESH.alb). This captured revision 0000 bank has 128 memories and empty user IR slots. Cabinet plans add synthetic IR entries to the working copy so the tests can exercise every slot.
+
+## Fuzz stored channel isolation
+
+The Cabinet and EQ fuzz targets vary the memory, channel, link state, and setting within the values covered by the matrix. They start from `FRESH.alb` and compare the complete encoded patch after each edit. Channel B edits occur while unlinked. A linked test case for channel B restores the link after the edit and checks both stored channels again.
+
+This tests interactions between known choices. Values supported by the codec describe its current contract. The accepted range on a firmware revision requires device evidence.
+
+```powershell
+go test ./internal/patchroundtrip -run '^$' -fuzz '^FuzzCabinetChannelIsolation$' -fuzztime 15s
+go test ./internal/patchroundtrip -run '^$' -fuzz '^FuzzEQChannelIsolation$' -fuzztime 15s
+```
 
 ## Verify with a physical IR-200
 
