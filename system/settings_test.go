@@ -219,3 +219,54 @@ func TestMemoryRange(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingsClone(t *testing.T) {
+	const (
+		unknown = "UNKNOWN%BLOCK"
+		empty   = "EMPTY%BLOCK"
+		absent  = "ABSENT%BLOCK"
+		phones  = "SYSTEM%PHONES"
+	)
+	var missing Settings
+	if missing.Clone() != nil {
+		t.Fatal("nil settings cloned as a non-nil map")
+	}
+	original := Settings{
+		phones:  {"00"},
+		unknown: {"aB", "cd"},
+		empty:   {},
+		absent:  nil,
+	}
+	cloned := original.Clone()
+	if !slices.Equal(cloned[unknown], original[unknown]) || cloned[empty] == nil || cloned[absent] != nil {
+		t.Fatalf("clone changed the stored blocks: %v", cloned)
+	}
+	if err := cloned.Set(PhonesVolume, MaxPhonesLevel); err != nil {
+		t.Fatal(err)
+	}
+	cloned[unknown][0] = "12"
+	delete(cloned, absent)
+	if _, ok := original[absent]; !ok || original[unknown][0] != "aB" || original[phones][0] != "00" {
+		t.Fatalf("editing the copy changed the original: %v", original)
+	}
+}
+
+func TestOutputTypeIDs(t *testing.T) {
+	settings := Settings{"SYSTEM%OUT_A": {"00"}, "SYSTEM%OUT_B": {"00"}}
+	for id, outputType := range []int{
+		OutputLine, OutputJC120Return, OutputJC120Input, OutputComboAmp1Return, OutputComboAmp1Input,
+		OutputComboAmp2Return, OutputComboAmp2Input, OutputStackReturn, OutputStackInput,
+		OutputBassAmpWithTweeter, OutputBassAmp,
+	} {
+		for _, parameter := range []Parameter{OutputAType, OutputBType} {
+			if err := settings.Set(parameter, outputType); err != nil {
+				t.Fatal(err)
+			}
+			field := parameters[parameter]
+			raw, err := hexbyte.ReadValue(settings[field.key], 0, hexbyte.ByteWidth)
+			if err != nil || raw != id {
+				t.Fatalf("output type %d encoded as %d, want %d: %v", outputType, raw, id, err)
+			}
+		}
+	}
+}

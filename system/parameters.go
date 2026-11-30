@@ -13,6 +13,25 @@ const (
 	USBGeneric
 )
 
+// Output types for the OutputAType and OutputBType parameters.
+const (
+	OutputLine = iota
+	OutputJC120Return
+	OutputJC120Input
+	OutputComboAmp1Return
+	OutputComboAmp1Input
+	OutputComboAmp2Return
+	OutputComboAmp2Input
+	OutputStackReturn
+	OutputStackInput
+	OutputBassAmpWithTweeter
+	OutputBassAmp
+)
+
+// InputFromMemory selects the input profile stored in the current memory.
+// Use MinInputSetting through MaxInputSetting to choose a global profile.
+const InputFromMemory = 0
+
 // Scope choices for the control preferences.
 const (
 	PerMemory = iota
@@ -22,7 +41,7 @@ const (
 // Limits for system parameters and input profiles.
 const (
 	MaxPhonesLevel     = 100
-	MaxOutputType      = 10
+	MaxOutputType      = OutputBassAmp
 	MaxUSBLevel        = 200
 	MaxMemory          = 128
 	MaxThruMode        = 3
@@ -84,8 +103,8 @@ const (
 var parameters = [...]layout{
 	PhonesVolume:           {"SYSTEM%PHONES", 0, 1, 0, 0, MaxPhonesLevel},
 	PhonesAmbienceLevel:    {"SYSTEM%PHONES", 2, 1, 0, 0, MaxPhonesLevel},
-	OutputAType:            {"SYSTEM%OUT_A", 0, 1, 0, 0, MaxOutputType},
-	OutputBType:            {"SYSTEM%OUT_B", 0, 1, 0, 0, MaxOutputType},
+	OutputAType:            {"SYSTEM%OUT_A", 0, 1, 0, OutputLine, MaxOutputType},
+	OutputBType:            {"SYSTEM%OUT_B", 0, 1, 0, OutputLine, MaxOutputType},
 	MemoryRangeMin:         {"SYSTEM%MEMEXT", 0, 1, -1, 1, MaxMemory},
 	MemoryRangeMax:         {"SYSTEM%MEMEXT", 1, 1, -1, 1, MaxMemory},
 	USBMode:                {"SYSTEM%USB", 0, 1, -1, 1, USBGeneric},
@@ -116,7 +135,7 @@ var parameters = [...]layout{
 	DisplayMode:            {"SYSTEM%PREF", 2, 1, 0, 0, 1},
 	CabinetDisplay:         {"SYSTEM%PREF", 4, 1, 0, 0, 1},
 	PlayCursor:             {"SYSTEM%PREF", 5, 1, 0, 0, 1},
-	InputPreference:        {inputKey, 0, 1, 0, 0, MaxInputSetting},
+	InputPreference:        {inputKey, 0, 1, 0, InputFromMemory, MaxInputSetting},
 	DownPreference:         {"SYSTEM%CTRL_PREF", 0, 1, 0, 0, 1},
 	UpPreference:           {"SYSTEM%CTRL_PREF", 1, 1, 0, 0, 1},
 	CTL1Preference:         {"SYSTEM%CTRL_PREF", 2, 1, 0, 0, 1},

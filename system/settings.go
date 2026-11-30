@@ -8,6 +8,7 @@ package system
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Dava96/bir-200-core/assignment"
@@ -19,6 +20,16 @@ import (
 // Settings maps system block keys to their hexadecimal fields. Use settings
 // from a backup with the desired blocks already present.
 type Settings map[string][]string
+
+// Clone returns an independent copy of the settings and their stored blocks.
+// If the receiver is nil, Clone returns nil.
+func (s Settings) Clone() Settings {
+	cloned := maps.Clone(s)
+	for key, fields := range cloned {
+		cloned[key] = slices.Clone(fields)
+	}
+	return cloned
+}
 
 // Parameter identifies an integer setting for Value and Set.
 type Parameter uint8
