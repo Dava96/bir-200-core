@@ -43,10 +43,12 @@ const (
 )
 
 const (
-	minGainDB      = -20
-	maxGainDB      = 20
-	gainBias       = -minGainDB
-	maxEncodedGain = maxGainDB + gainBias
+	// MinGainDB is the minimum EQ band gain or level in dB.
+	MinGainDB = -20
+	// MaxGainDB is the maximum EQ band gain or level in dB.
+	MaxGainDB      = 20
+	gainBias       = -MinGainDB
+	maxEncodedGain = MaxGainDB + gainBias
 	switchOff      = 0
 	switchOn       = 1
 )
@@ -94,7 +96,7 @@ func (p Parameter) encode(value float64) (byte, error) {
 	case Enabled:
 		return encodeChoice(p, value, []float64{switchOff, switchOn})
 	default:
-		if value >= minGainDB && value <= maxGainDB && float64(int(value)) == value {
+		if value >= MinGainDB && value <= MaxGainDB && float64(int(value)) == value {
 			return byte(int(value) + gainBias), nil
 		}
 		return 0, fmt.Errorf("unsupported EQ value %g for parameter %d", value, p)
