@@ -55,8 +55,40 @@ jobs:
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
+  patch-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Fuzz each patch domain and channel isolation
+        run: |
+          for target in FuzzAmplifierRoundTrip FuzzNoiseSuppressorRoundTrip FuzzSendReturnRoundTrip \
+              FuzzCabinetRoundTrip FuzzEQRoundTrip FuzzAmbienceRoundTrip \
+              FuzzCabinetChannelIsolation FuzzEQChannelIsolation; do
+            echo "::group::$target"
+            go test ./internal/patchroundtrip -run '^$' -fuzz "^${target}$" -fuzztime 250x -fuzzminimizetime 100x -parallel 2
+            echo "::endgroup::"
+          done
+
+      - name: Fuzz edits across all patch domains
+        run: go test ./internal/patchroundtrip -run '^$' -fuzz '^FuzzMixedPatchRoundTrip$' -fuzztime 500x -fuzzminimizetime 100x -parallel 2
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: patch-fuzz-reproducers
+          path: internal/patchroundtrip/testdata/fuzz/
+          if-no-files-found: ignore
+
   windows-audio:
-    runs-on: windows-latest
+    runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-go@v7.1.0
@@ -66,3 +98,19 @@ jobs:
 
       - name: Test the Windows audio connector
         run: go test ./response/wasapi
+
+      - name: Build the Windows hardware runner
+        env:
+          CGO_ENABLED: '1'
+          CC: gcc
+          CXX: g++
+        run: |
+          $runner = Join-Path $env:RUNNER_TEMP 'patch-roundtrip.exe'
+          go build -tags roundtrip_hardware -o $runner ./tools/patch-roundtrip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PSNativeCommandUseErrorActionPreference = $false
+          $guard = & $runner pedal -dir $env:RUNNER_TEMP 2>&1
+          if ($LASTEXITCODE -ne 1 -or ($guard -join ' ') -notmatch 'pedal requires -dir and -write-device') {
+            throw "Expected the hardware runner to reject writes without -write-device. Output: $guard"
+          }
+          exit 0
