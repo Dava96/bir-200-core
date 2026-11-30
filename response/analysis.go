@@ -58,9 +58,13 @@ func (recording Recording) Analyze(ctx context.Context) (Result, error) {
 	return analyze(ctx, recording.stimulus, recording.signal, recording.silence, recording.repeat, recording.options)
 }
 
-// Analyze measures previously recorded PCM with the same requirements as
-// [Measure]. Pass a separate silence capture. An independent repeat may be
-// supplied even if Options.Repeat is false. Options.Extended requires it.
+// Analyze measures a response from previously recorded PCM. Pass separate
+// signal and silence captures at the stimulus sample rate, with matching channel
+// counts and at least [Stimulus.CaptureFrames] frames per channel. Frame zero
+// must correspond to playback start.
+//
+// Repeat may be nil unless Options.Repeat or Options.Extended is set. A non-nil
+// repeat capture is analyzed even when Options.Repeat is false.
 func Analyze(stimulus Stimulus, signal, silence Capture, repeat *Capture, options Options) (Result, error) {
 	return analyze(context.Background(), stimulus, signal, silence, repeat, options)
 }

@@ -1,0 +1,42 @@
+extends: existence
+message: "Remove the repeated '%s'."
+link: https://vale.sh/explorer/write-good
+level: warning
+scope: comment.go
+ignorecase: true
+nonword: true
+action:
+  name: remove
+raw:
+  - '(?<=\b(a|an|and|for|in|is|of|or|the|to|with)(?:[ \t]+|[ \t]*\r?\n[ \t]*))\1\b'
+tests:
+  - name: flags a duplicate across comment lines
+    format: go
+    input: |
+      package backup
+
+      // Decode reads the
+      // the backup from r.
+      func Decode() {}
+    contains: GoDoc.RepeatedWords
+  - name: allows matching words separated by punctuation
+    format: go
+    input: |
+      package backup
+
+      // Decode reads the backup from the reader passed in. In
+      // the event of a short read, it returns the underlying error.
+      //
+      // An empty file is invalid.
+      func Decode() {}
+    absent: GoDoc.RepeatedWords
+  - name: allows the same word at a paragraph boundary
+    format: go
+    input: |
+      package backup
+
+      // Decode validates the file passed in
+      //
+      // In API examples, use a valid ALB fixture.
+      func Decode() {}
+    absent: GoDoc.RepeatedWords

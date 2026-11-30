@@ -83,7 +83,8 @@ func (s Settings) InputLevel(slot int) (int8, error) {
 	return int8(level), err
 }
 
-// SetInputLevel sets the gain for profile 1 through 10 within -20 to +20 dB.
+// SetInputLevel sets the gain in dB for input profile 1 through 10. It accepts
+// -20 through +20 dB and leaves the block unchanged if it returns an error.
 func (s Settings) SetInputLevel(slot, dB int) error {
 	field, err := inputLevelLayout(slot)
 	if err != nil {
@@ -117,6 +118,8 @@ func (s Settings) SetEnabled(p Switch, enabled bool) error {
 func (s Settings) Equalizer() (eq.Block, error) { return eq.DecodeSystem(s) }
 
 // SetEqualizer writes the global equalizer settings back to the system blocks.
+// The link block and both channel blocks must already have room for the settings.
+// If any block is missing or too short, SetEqualizer writes nothing.
 func (s Settings) SetEqualizer(b eq.Block) error { return b.EncodeSystemInto(s) }
 
 // Expression returns a decoded copy of the global expression pedal settings.

@@ -1,5 +1,6 @@
 extends: existence
 message: 'Write a complete opening sentence for the package synopsis.'
+link: https://go.dev/doc/comment#packages
 level: error
 scope: comment.go
 raw:

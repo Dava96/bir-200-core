@@ -1,5 +1,6 @@
 extends: existence
 message: 'Replace "%s" with prose that describes the Go API contract.'
+link: https://go.dev/doc/comment#funcs
 level: error
 scope: comment.go
 raw:

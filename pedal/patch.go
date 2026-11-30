@@ -128,9 +128,11 @@ func encode(p *bank.Patch) (snapshot, error) {
 	return values, nil
 }
 
-// ReadLive returns the selected memory number and its current patch, including
-// unsaved edits. It returns an error if the selected memory differs between
-// the start and end of the read.
+// ReadLive returns the selected memory number (1 through 128) and a snapshot
+// of its edit buffer, including unsaved edits. Editing the returned patch
+// does not change the pedal. Use [Session.EditLive] to apply live changes.
+// ReadLive returns an error if the selected memory differs between the start
+// and end of the read.
 func (s *Session) ReadLive(ctx context.Context) (int, *bank.Patch, error) {
 	n, data, err := s.readLiveSnapshot(ctx)
 	if err != nil {
@@ -213,8 +215,9 @@ func (s *Session) EditLive(ctx context.Context, expectedMemory int, edit func(*b
 }
 
 // SaveToMemory writes the patch's supported settings to memory 1 through 128
-// and verifies the stored settings by reading them back. Cabinet selections
-// refer to IRs already on the pedal.
+// and reads back each block it writes. The live edit buffer is left in place.
+// To save the current edit buffer, get the patch with [Session.ReadLive] and
+// pass it to SaveToMemory. Cabinet selections refer to IRs already on the pedal.
 //
 // If the write is interrupted, some settings may already be saved. Retry with
 // the same destination and patch. SaveToMemory reads the memory again and

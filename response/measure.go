@@ -15,7 +15,8 @@ const (
 )
 
 // Options controls capture duration and qualification. Its zero value uses one
-// settling period, three analysis windows and the primary research thresholds.
+// stimulus period for settling, three analysis windows, and the default
+// qualification thresholds.
 // Supply nonzero values to override the corresponding defaults. SettlingFrames
 // is measured from playback start. Repeat requests an independent second run.
 // PhaseToleranceDegrees defaults to five degrees for stereo phase checks.

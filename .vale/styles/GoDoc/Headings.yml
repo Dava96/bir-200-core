@@ -1,5 +1,6 @@
 extends: existence
 message: 'Use a single "# " for Go doc headings, with a blank comment line between the heading and adjacent prose.'
+link: https://go.dev/doc/comment#headings
 level: error
 scope: comment.go
 raw:

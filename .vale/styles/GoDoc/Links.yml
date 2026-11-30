@@ -1,5 +1,6 @@
 extends: existence
 message: 'Use a Go doc reference link with a separate "[text]: URL" definition.'
+link: https://go.dev/doc/comment#links
 level: error
 scope: comment.go
 raw:
