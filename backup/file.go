@@ -1,4 +1,7 @@
-// Package backup edits BOSS IR-200 backup files (.alb).
+// Package backup reads and edits BOSS IR-200 backup files (.alb).
+//
+// [File.Encode] returns the updated file as bytes. Use [File.ReplaceFile] to
+// update an existing file on disk with a check for intervening changes.
 //
 // # Editing a stored patch
 //
@@ -163,7 +166,8 @@ func (f *File) Encode() ([]byte, error) {
 }
 
 // Patch decodes the patch at memory, where 1 is the first memory in the backup.
-// The patch is independent of the file. Call [File.SetPatch] to keep any edits.
+// The returned patch is independent of the backup. Call [File.SetPatch] to
+// apply edits to the backup before encoding it.
 func (f *File) Patch(memory int) (*bank.Patch, error) {
 	if memory < 1 || memory > len(f.UserPatch) {
 		return nil, fmt.Errorf("unknown memory %d", memory)

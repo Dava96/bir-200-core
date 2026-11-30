@@ -57,9 +57,10 @@ func (f *File) replaceImpulseResponse(slot int, entry ImpulseResponse.Slot) {
 	f.ImpulseResponseData[slot-1] = entry
 }
 
-// SwapImpulseResponseSlots exchanges two user IR entries by their one-based slot
-// numbers. Either slot can be empty. Patch selections, favorites, and the IR order
-// are unaffected.
+// SwapImpulseResponseSlots exchanges the contents of two one-based user IR
+// slots. Either slot can be empty. Patch selections, favorites, and the IR
+// order keep their current slot references. A patch that selects either slot
+// will see the new contents at the same slot number.
 func (f *File) SwapImpulseResponseSlots(first, second int) error {
 	if err := f.checkImpulseResponseSlot(first); err != nil {
 		return err

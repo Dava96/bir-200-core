@@ -67,4 +67,4 @@ vale --no-global test --coverage .vale/styles/GoDoc
 golangci-lint run ./...
 ```
 
-[Vale’s GoDoc rules](.vale/styles/GoDoc) check package-synopsis punctuation, heading markers and spacing for capitalized headings, fenced code blocks, inline Markdown links to URLs, deprecation paragraphs, and tags such as `@param`. The Go linter’s `revive` rules check the opening names of documented declarations and packages. Review each comment against the behavior callers rely on.
+[Vale’s GoDoc rules](.vale/styles/GoDoc) check package-synopsis punctuation, heading markers and spacing for capitalized headings, fenced code blocks, inline Markdown links to URLs, deprecation paragraphs, and tags such as `@param`. These formatting checks are errors. Vale also warns about common repeated words and suggests shorter phrases such as “before” for “prior to.” The prose warnings are advisory. The Go linter’s `revive` rules check the opening names of documented declarations and packages. Review each comment against the behavior callers rely on.

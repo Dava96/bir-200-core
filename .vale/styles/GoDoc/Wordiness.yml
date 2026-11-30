@@ -1,0 +1,33 @@
+extends: substitution
+message: "Consider using '%s' instead of '%s'."
+link: https://learn.microsoft.com/en-us/style-guide/word-choice/use-simple-words-concise-sentences
+level: warning
+scope: comment.go
+ignorecase: true
+matchcase: true
+action:
+  name: replace
+swap:
+  'due to the fact that': because
+  'in order to': to
+  'in the event that': if
+  'prior to': before
+  'subsequent to': after
+tests:
+  - name: suggests a shorter phrase across comment lines
+    format: go
+    input: |
+      package backup
+
+      // Decode checks the header in order
+      // to identify the file format.
+      func Decode() {}
+    contains: GoDoc.Wordiness
+  - name: allows a direct description and ignores source strings
+    format: go
+    input: |
+      package backup
+
+      // Decode checks the header to identify the file format.
+      func Decode() { _ = "in order to" }
+    absent: GoDoc.Wordiness

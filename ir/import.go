@@ -85,8 +85,9 @@ func wavImportName(filename string, stereo bool, channel int) string {
 	return string(runes)
 }
 
-// NewSlotFromWAV converts a channel and creates a populated backup slot with
-// its generated name, filename, and encrypted coefficients.
+// NewSlotFromWAV converts one WAV channel into a populated backup slot. Channel
+// 0 selects mono or stereo left, and channel 1 selects stereo right. Use
+// [PrepareWAV] to prepare metadata and coefficients for transfer to the pedal.
 func NewSlotFromWAV(filename string, data []byte, channel int) (Slot, error) {
 	w, err := PrepareWAV(filename, data, channel)
 	if err != nil {

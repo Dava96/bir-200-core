@@ -1,5 +1,6 @@
 extends: existence
 message: 'Start a deprecation paragraph with "Deprecated: " followed by an explanation.'
+link: https://go.dev/doc/comment#deprecations
 level: error
 scope: comment.go
 raw:

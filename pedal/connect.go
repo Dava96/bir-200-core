@@ -28,9 +28,9 @@ func selectPort[T drivers.Port](ports []T) (T, error) {
 	return p, nil
 }
 
-// Connect finds the IR-200 music input and output on driver and opens a session.
-// If more than one candidate exists in either direction, select ports explicitly
-// and call Open.
+// Connect opens a session when driver exposes exactly one IR-200 music input
+// and one IR-200 music output. If several candidates exist, choose the pair
+// explicitly and call [Open]. Close the session before closing driver.
 func Connect(driver drivers.Driver) (*Session, error) {
 	if driver == nil {
 		return nil, errors.New("missing MIDI driver")

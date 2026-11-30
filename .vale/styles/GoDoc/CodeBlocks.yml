@@ -1,5 +1,6 @@
 extends: existence
 message: 'Indent code examples in Go doc comments.'
+link: https://go.dev/doc/comment#code-blocks
 level: error
 scope: comment.go
 raw:

@@ -9,7 +9,8 @@ import (
 )
 
 // CaptureRequest describes a continuous playback and recording operation.
-// Play Period repeatedly from frame zero, or play digital silence if Silent
+// SampleRate is in Hz. Frames is the total number of frames to record per
+// channel. Repeat Period from frame zero, or play digital silence if Silent
 // is true. Duplication to the desired playback channels is the host's job.
 type CaptureRequest struct {
 	SampleRate int
@@ -41,8 +42,9 @@ type Recording struct {
 	repeat   *Capture
 }
 
-// Record captures silence, the stimulus and any requested repeat. It owns
-// copies of the captured PCM so the transport can reuse its buffers. Call
+// Record captures silence, the stimulus and any requested repeat. It returns
+// a zero [Recording] if any take fails. It copies each take before requesting
+// the next one, so the transport can reuse its buffers on the next call. Call
 // [Recording.Analyze] to compute the response after verifying the capture setup.
 func Record(ctx context.Context, transport Transport, stimulus Stimulus, options Options) (Recording, error) {
 	if transport == nil {
