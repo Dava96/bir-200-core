@@ -59,6 +59,9 @@ func TestNumericBoundaries(t *testing.T) {
 	for _, tc := range cases {
 		s := Settings{tc.key: strings.Fields(strings.Repeat("00 ", 32))}
 		dst := s[tc.key]
+		if tc.field == MemoryRangeMin {
+			dst[1] = "7F"
+		}
 		for _, v := range []int{tc.lo, tc.hi} {
 			if err := s.Set(tc.field, v); err != nil {
 				t.Fatal(err)
@@ -171,5 +174,99 @@ func TestInputLevelSlots(t *testing.T) {
 	block[1] = "29"
 	if _, err := s.InputLevel(1); err == nil {
 		t.Fatal("accepted encoded gain above +20 dB")
+	}
+}
+
+func TestMemoryRange(t *testing.T) {
+	const (
+		key       = "SYSTEM%MEMEXT"
+		first     = 4
+		last      = 8
+		later     = 12
+		lastLater = 16
+		trailing  = "aa"
+	)
+	for _, tc := range []struct {
+		name   string
+		fields []string
+		edit   func(Settings) error
+		want   []string
+	}{
+		{"reversed pair", []string{"03", "07", trailing}, func(s Settings) error { return s.SetMemoryRange(last, first) }, nil},
+		{"minimum above stored maximum", []string{"03", "07", trailing}, func(s Settings) error { return s.Set(MemoryRangeMin, later) }, nil},
+		{"maximum below stored minimum", []string{"03", "07", trailing}, func(s Settings) error { return s.Set(MemoryRangeMax, 1) }, nil},
+		{"minimum below bounds", []string{"03", "07", trailing}, func(s Settings) error { return s.SetMemoryRange(0, last) }, nil},
+		{"maximum above bounds", []string{"03", "07", trailing}, func(s Settings) error { return s.SetMemoryRange(first, MaxMemory+1) }, nil},
+		{"missing block", nil, func(s Settings) error { return s.SetMemoryRange(first, last) }, nil},
+		{"short block", []string{"00"}, func(s Settings) error { return s.SetMemoryRange(first, last) }, nil},
+		{"move both endpoints past old maximum", []string{"03", "07", trailing}, func(s Settings) error { return s.SetMemoryRange(later, lastLater) }, []string{"0B", "0F", trailing}},
+		{"one selectable memory", []string{"03", "07", trailing}, func(s Settings) error { return s.Set(MemoryRangeMin, last) }, []string{"07", "07", trailing}},
+		{"repair reversed backup", []string{"07", "03", trailing}, func(s Settings) error { return s.SetMemoryRange(first, last) }, []string{"03", "07", trailing}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fields := slices.Clone(tc.fields)
+			settings := Settings{key: fields}
+			err := tc.edit(settings)
+			if tc.want == nil {
+				if err == nil || !slices.Equal(fields, tc.fields) {
+					t.Fatalf("invalid edit changed the block to %v, error: %v", fields, err)
+				}
+				return
+			}
+			if err != nil || !slices.Equal(fields, tc.want) {
+				t.Fatalf("got %v, want %v, error: %v", fields, tc.want, err)
+			}
+		})
+	}
+}
+
+func TestSettingsClone(t *testing.T) {
+	const (
+		unknown = "UNKNOWN%BLOCK"
+		empty   = "EMPTY%BLOCK"
+		absent  = "ABSENT%BLOCK"
+		phones  = "SYSTEM%PHONES"
+	)
+	var missing Settings
+	if missing.Clone() != nil {
+		t.Fatal("nil settings cloned as a non-nil map")
+	}
+	original := Settings{
+		phones:  {"00"},
+		unknown: {"aB", "cd"},
+		empty:   {},
+		absent:  nil,
+	}
+	cloned := original.Clone()
+	if !slices.Equal(cloned[unknown], original[unknown]) || cloned[empty] == nil || cloned[absent] != nil {
+		t.Fatalf("clone changed the stored blocks: %v", cloned)
+	}
+	if err := cloned.Set(PhonesVolume, MaxPhonesLevel); err != nil {
+		t.Fatal(err)
+	}
+	cloned[unknown][0] = "12"
+	delete(cloned, absent)
+	if _, ok := original[absent]; !ok || original[unknown][0] != "aB" || original[phones][0] != "00" {
+		t.Fatalf("editing the copy changed the original: %v", original)
+	}
+}
+
+func TestOutputTypeIDs(t *testing.T) {
+	settings := Settings{"SYSTEM%OUT_A": {"00"}, "SYSTEM%OUT_B": {"00"}}
+	for id, outputType := range []int{
+		OutputLine, OutputJC120Return, OutputJC120Input, OutputComboAmp1Return, OutputComboAmp1Input,
+		OutputComboAmp2Return, OutputComboAmp2Input, OutputStackReturn, OutputStackInput,
+		OutputBassAmpWithTweeter, OutputBassAmp,
+	} {
+		for _, parameter := range []Parameter{OutputAType, OutputBType} {
+			if err := settings.Set(parameter, outputType); err != nil {
+				t.Fatal(err)
+			}
+			field := parameters[parameter]
+			raw, err := hexbyte.ReadValue(settings[field.key], 0, hexbyte.ByteWidth)
+			if err != nil || raw != id {
+				t.Fatalf("output type %d encoded as %d, want %d: %v", outputType, raw, id, err)
+			}
+		}
 	}
 }

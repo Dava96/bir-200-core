@@ -8,6 +8,8 @@ package system
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/Dava96/bir-200-core/assignment"
 	"github.com/Dava96/bir-200-core/eq"
@@ -18,6 +20,16 @@ import (
 // Settings maps system block keys to their hexadecimal fields. Use settings
 // from a backup with the desired blocks already present.
 type Settings map[string][]string
+
+// Clone returns an independent copy of the settings and their stored blocks.
+// If the receiver is nil, Clone returns nil.
+func (s Settings) Clone() Settings {
+	cloned := maps.Clone(s)
+	for key, fields := range cloned {
+		cloned[key] = slices.Clone(fields)
+	}
+	return cloned
+}
 
 // Parameter identifies an integer setting for Value and Set.
 type Parameter uint8
@@ -56,12 +68,49 @@ func (s Settings) Value(p Parameter) (int, error) {
 }
 
 // Set validates and writes a value using the same units as Value. A missing or
-// undersized destination block returns an error.
+// undersized destination block returns an error. A Memory Extent edit must
+// form a valid range with the stored endpoint. Use [Settings.SetMemoryRange]
+// to change both endpoints together.
 func (s Settings) Set(p Parameter, value int) error {
 	if int(p) >= len(parameters) {
 		return fmt.Errorf("unknown system parameter %d", p)
 	}
-	return s.write(parameters[p], value)
+	switch p {
+	case MemoryRangeMin:
+		maximum, err := s.Value(MemoryRangeMax)
+		if err != nil {
+			return err
+		}
+		return s.SetMemoryRange(value, maximum)
+	case MemoryRangeMax:
+		minimum, err := s.Value(MemoryRangeMin)
+		if err != nil {
+			return err
+		}
+		return s.SetMemoryRange(minimum, value)
+	default:
+		return s.write(parameters[p], value)
+	}
+}
+
+// SetMemoryRange sets the inclusive range of selectable memories (1 through
+// MaxMemory). A minimum above the maximum returns an error. If either endpoint
+// or the destination block is invalid, the original settings remain intact.
+func (s Settings) SetMemoryRange(minimum, maximum int) error {
+	if minimum > maximum {
+		return fmt.Errorf("minimum memory %d exceeds maximum memory %d", minimum, maximum)
+	}
+	first, last := parameters[MemoryRangeMin], parameters[MemoryRangeMax]
+	fields := s[first.key]
+	staged := Settings{first.key: slices.Clone(fields)}
+	if err := staged.write(first, minimum); err != nil {
+		return err
+	}
+	if err := staged.write(last, maximum); err != nil {
+		return err
+	}
+	copy(fields, staged[first.key])
+	return nil
 }
 
 const inputKey = "SYSTEM%INPUT"
