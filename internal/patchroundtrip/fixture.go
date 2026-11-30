@@ -30,51 +30,80 @@ func Fixture(populatedSlots bool) (*backup.File, error) {
 	file := &backup.File{
 		Device: "IR-200", FormatRevision: "0000",
 		System:              system.Settings{"SETUP%COM": {"00", "00"}},
-		UserPatch:           make([]bank.EncodedBlocks, system.MaxMemory),
+		UserPatch:           fixtureMemories(),
 		ImpulseResponseData: make([]ir.Slot, ir.SlotCount),
 	}
-	for i := range file.UserPatch {
-		record := bank.EncodedBlocks{
-			bank.NameKey:               make([]string, bank.NameSize),
-			bank.InputKey:              {"01"},
-			eq.PatchKey:                {"00"},
-			"PATCH%ROUNDTRIP_SENTINEL": {"5A"},
-		}
-		for key, width := range map[string]int{
-			amp.Key: amp.BlockSize, cabinet.Key: cabinet.BlockSize,
-			cabinet.KeyA: cabinet.ChannelSize, cabinet.KeyB: cabinet.ChannelSize,
-			eq.PatchKeyA: eq.ChannelSize, eq.PatchKeyB: eq.ChannelSize,
-			expression.Key: expression.BlockSize, ambience.Key: ambience.BlockSize,
-			noisesuppressor.Key: noisesuppressor.BlockSize, sendreturn.Key: sendreturn.BlockSize,
-			onboardfootswitch.DownKey: assignment.BlockSize, onboardfootswitch.UpKey: assignment.BlockSize,
-			externalctl.CTL1Key: assignment.BlockSize, externalctl.CTL2Key: assignment.BlockSize,
-		} {
-			record[key] = strings.Fields(strings.Repeat("00 ", width))
-		}
-		name := fmt.Sprintf("%-*s", bank.NameSize, fmt.Sprintf("Test %03d", i+1))
-		for offset, b := range []byte(name) {
-			record[bank.NameKey][offset] = fmt.Sprintf("%02X", b)
-		}
-		for _, key := range []string{eq.PatchKeyA, eq.PatchKeyB} {
-			for _, parameter := range []eq.Parameter{eq.LowGain, eq.HighGain, eq.ParametricLevel, eq.LowMidGain, eq.HighMidGain} {
-				record[key][parameter] = eqGainZero
-			}
-			for parameter := eq.GraphicLevel; parameter <= eq.Band16kHz; parameter++ {
-				record[key][parameter] = eqGainZero
-			}
-		}
-
-		record[ambience.Key][ambienceTimeOffset] = ambienceMinimumTicks
-		file.UserPatch[i] = record
-	}
 	if populatedSlots {
-		slot, err := ir.NewSlotFromCoefficients("Fixture IR", "fixture.wav", make([]byte, wav.CoefficientWordCount*wav.CoefficientWordBytes))
-		if err != nil {
+		if err := populateFixtureIRSlots(file.ImpulseResponseData); err != nil {
 			return nil, err
-		}
-		for i := range file.ImpulseResponseData {
-			file.ImpulseResponseData[i] = slot
 		}
 	}
 	return file, nil
+}
+
+func fixtureMemories() []bank.EncodedBlocks {
+	memories := make([]bank.EncodedBlocks, system.MaxMemory)
+	for index := range memories {
+		memories[index] = fixturePatch(index + 1)
+	}
+	return memories
+}
+
+func fixturePatch(memory int) bank.EncodedBlocks {
+	record := zeroFixturePatchBlocks()
+	record[bank.NameKey] = fixturePatchName(memory)
+	record[bank.InputKey] = []string{"01"}
+	record[eq.PatchKey] = []string{"00"}
+	record["PATCH%ROUNDTRIP_SENTINEL"] = []string{"5A"}
+	for _, key := range []string{eq.PatchKeyA, eq.PatchKeyB} {
+		setFixtureEQToFlat(record[key])
+	}
+	record[ambience.Key][ambienceTimeOffset] = ambienceMinimumTicks
+	return record
+}
+
+func zeroFixturePatchBlocks() bank.EncodedBlocks {
+	widths := map[string]int{
+		amp.Key: amp.BlockSize, cabinet.Key: cabinet.BlockSize,
+		cabinet.KeyA: cabinet.ChannelSize, cabinet.KeyB: cabinet.ChannelSize,
+		eq.PatchKeyA: eq.ChannelSize, eq.PatchKeyB: eq.ChannelSize,
+		expression.Key: expression.BlockSize, ambience.Key: ambience.BlockSize,
+		noisesuppressor.Key: noisesuppressor.BlockSize, sendreturn.Key: sendreturn.BlockSize,
+		onboardfootswitch.DownKey: assignment.BlockSize, onboardfootswitch.UpKey: assignment.BlockSize,
+		externalctl.CTL1Key: assignment.BlockSize, externalctl.CTL2Key: assignment.BlockSize,
+	}
+	record := make(bank.EncodedBlocks, len(widths))
+	for key, width := range widths {
+		record[key] = strings.Fields(strings.Repeat("00 ", width))
+	}
+	return record
+}
+
+func fixturePatchName(memory int) []string {
+	name := fmt.Sprintf("%-*s", bank.NameSize, fmt.Sprintf("Test %03d", memory))
+	encoded := make([]string, bank.NameSize)
+	for offset, b := range []byte(name) {
+		encoded[offset] = fmt.Sprintf("%02X", b)
+	}
+	return encoded
+}
+
+func setFixtureEQToFlat(block []string) {
+	for _, parameter := range []eq.Parameter{eq.LowGain, eq.HighGain, eq.ParametricLevel, eq.LowMidGain, eq.HighMidGain} {
+		block[parameter] = eqGainZero
+	}
+	for parameter := eq.GraphicLevel; parameter <= eq.Band16kHz; parameter++ {
+		block[parameter] = eqGainZero
+	}
+}
+
+func populateFixtureIRSlots(slots []ir.Slot) error {
+	slot, err := ir.NewSlotFromCoefficients("Fixture IR", "fixture.wav", make([]byte, wav.CoefficientWordCount*wav.CoefficientWordBytes))
+	if err != nil {
+		return err
+	}
+	for i := range slots {
+		slots[i] = slot
+	}
+	return nil
 }

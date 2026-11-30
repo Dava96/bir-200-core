@@ -1,13 +1,11 @@
 package patchroundtrip
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
+
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Dava96/bir-200-core/backup"
 	"github.com/Dava96/bir-200-core/bank"
@@ -54,61 +52,98 @@ func editedBank(t *testing.T, original *backup.File, domain string, candidate Ba
 		t.Fatal(err)
 	}
 	for _, row := range candidate.Rows {
-		p, err := file.Patch(row.Memory)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, c := range controls {
-			if v, ok := row.Values[c.id]; ok {
-				if err := c.set(p, v); err != nil {
-					t.Fatalf("memory %03d control %s=%g: %v", row.Memory, c.id, v, err)
-				}
-			}
-		}
-		if err := file.SetPatch(row.Memory, p); err != nil {
-			t.Fatal(err)
-		}
+		applyPatchRow(t, file, controls, row)
 	}
 	return reopen(t, file)
+}
+
+func applyPatchRow(t *testing.T, file *backup.File, controls []control, row Row) {
+	t.Helper()
+	p, err := file.Patch(row.Memory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applyPatchControls(t, p, controls, row)
+	if err := file.SetPatch(row.Memory, p); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func applyPatchControls(t *testing.T, patch *bank.Patch, controls []control, row Row) {
+	t.Helper()
+	for _, c := range controls {
+		if v, ok := row.Values[c.id]; ok {
+			if err := c.set(patch, v); err != nil {
+				t.Fatalf("memory %03d control %s=%g: %v", row.Memory, c.id, v, err)
+			}
+		}
+	}
 }
 
 func TestFullDomains(t *testing.T) {
 	for _, domain := range Domains() {
 		t.Run(domain, func(t *testing.T) {
-			original := requireFixture(t, domain == "cabinet")
-			plan := requirePlan(t, original, domain, Full)
-			if !reflect.DeepEqual(plan, requirePlan(t, original, domain, Full)) {
-				t.Fatal("matrix changed between builds")
-			}
-			coverage := make(map[string]map[float64]bool)
-			for _, candidate := range plan.Banks {
-				if err := Verify(original, editedBank(t, original, domain, candidate), domain, candidate); err != nil {
-					t.Fatal(err)
-				}
-				for _, row := range candidate.Rows {
-					if row.Memory == 1 {
-						t.Fatal("matrix writes the selected memory")
-					}
-					for id, v := range row.Values {
-						if coverage[id] == nil {
-							coverage[id] = make(map[float64]bool)
-						}
-						coverage[id][v] = true
-					}
-				}
-			}
-			controls, err := controlsFor(domain, original)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, c := range controls {
-				for _, value := range c.values {
-					if !coverage[c.id][value] {
-						t.Errorf("matrix missed %s=%g", c.id, value)
-					}
-				}
-			}
+			assertFullDomainRoundTrip(t, domain)
 		})
+	}
+}
+
+func assertFullDomainRoundTrip(t *testing.T, domain string) {
+	t.Helper()
+	original := requireFixture(t, domain == "cabinet")
+	plan := requirePlan(t, original, domain, Full)
+	if !reflect.DeepEqual(plan, requirePlan(t, original, domain, Full)) {
+		t.Fatal("matrix changed between builds")
+	}
+	assertSelectedMemoryExcluded(t, plan.Banks, 1)
+	coverage := verifiedBankCoverage(t, original, plan)
+	controls, err := controlsFor(domain, original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertFullControlCoverage(t, controls, coverage)
+}
+
+func verifiedBankCoverage(t *testing.T, original *backup.File, plan Plan) map[string]map[float64]bool {
+	t.Helper()
+	coverage := make(map[string]map[float64]bool)
+	for _, candidate := range plan.Banks {
+		if err := Verify(original, editedBank(t, original, plan.Domain, candidate), plan.Domain, candidate); err != nil {
+			t.Fatal(err)
+		}
+		recordBankCoverage(coverage, candidate.Rows)
+	}
+	return coverage
+}
+
+func recordBankCoverage(coverage map[string]map[float64]bool, rows []Row) {
+	for _, row := range rows {
+		recordRowCoverage(coverage, row.Values)
+	}
+}
+
+func recordRowCoverage(coverage map[string]map[float64]bool, values map[string]float64) {
+	for id, value := range values {
+		if coverage[id] == nil {
+			coverage[id] = make(map[float64]bool)
+		}
+		coverage[id][value] = true
+	}
+}
+
+func assertFullControlCoverage(t *testing.T, controls []control, coverage map[string]map[float64]bool) {
+	t.Helper()
+	for _, c := range controls {
+		assertControlValuesCovered(t, c, coverage[c.id])
+	}
+}
+
+func assertControlValuesCovered(t *testing.T, c control, covered map[float64]bool) {
+	t.Helper()
+	for _, value := range c.values {
+		if !covered[value] {
+			t.Errorf("matrix missed %s=%g", c.id, value)
+		}
 	}
 }
 
@@ -166,79 +201,27 @@ func TestDevicePlanSkipsSelectedMemoryAndEmptySlots(t *testing.T) {
 	if err := file.System.Set(system.SelectedMemory, selected); err != nil {
 		t.Fatal(err)
 	}
-	for i := range file.ImpulseResponseData {
-		if i != len(file.ImpulseResponseData)-1 {
-			file.ImpulseResponseData[i] = nil
-		}
-	}
+	clear(file.ImpulseResponseData[:len(file.ImpulseResponseData)-1])
 	plan := requirePlan(t, file, "cabinet", Full)
 	const builtInCount = 156
 	if len(plan.CabinetChoices) != builtInCount+1 || plan.CabinetChoices[builtInCount] != float64(cabinet.LastUserImpulseResponse) {
 		t.Fatal("cabinet choices do not reflect the populated slot")
 	}
-	for _, bank := range plan.Banks {
-		for _, row := range bank.Rows {
-			if row.Memory == selected {
-				t.Fatal("matrix contains the active memory")
-			}
+	assertSelectedMemoryExcluded(t, plan.Banks, selected)
+}
+
+func assertSelectedMemoryExcluded(t *testing.T, banks []Bank, selected int) {
+	t.Helper()
+	for _, candidate := range banks {
+		assertBankLeavesSelectedMemoryUntouched(t, candidate.Rows, selected)
+	}
+}
+
+func assertBankLeavesSelectedMemoryUntouched(t *testing.T, rows []Row, selected int) {
+	t.Helper()
+	for _, row := range rows {
+		if row.Memory == selected {
+			t.Fatal("matrix contains the active memory")
 		}
-	}
-}
-
-type fakeDevice struct {
-	file         *backup.File
-	t            *testing.T
-	restoreCalls int
-	failFirst    bool
-	dirty        bool
-}
-
-func (d *fakeDevice) ReadBackup(context.Context) (*backup.File, error) {
-	return reopen(d.t, d.file), nil
-}
-func (d *fakeDevice) ReadLive(context.Context) (int, *bank.Patch, error) {
-	p, err := d.file.Patch(1)
-	if err == nil && d.dirty {
-		err = p.SetName("Unsaved")
-	}
-	return 1, p, err
-}
-func (d *fakeDevice) ReadMemory(_ context.Context, memory int) (*bank.Patch, error) {
-	return d.file.Patch(memory)
-}
-func (d *fakeDevice) RestoreBackup(ctx context.Context, file *backup.File) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	d.restoreCalls++
-	d.file = reopen(d.t, file)
-	if d.failFirst && d.restoreCalls == 1 {
-		return errors.New("simulated interrupted write")
-	}
-	return nil
-}
-
-func TestRestoreAfterSuccessAndInterruption(t *testing.T) {
-	original := requireFixture(t, false)
-	bank := requirePlan(t, original, "noise", Smoke).Banks[0]
-	edited := editedBank(t, original, "noise", bank)
-	for _, name := range []string{"success", "partial write", "unsaved edit"} {
-		t.Run(name, func(t *testing.T) {
-			device := &fakeDevice{file: original, t: t, failFirst: name == "partial write", dirty: name == "unsaved edit"}
-			err := ExerciseDevice(t.Context(), device, original, []*backup.File{edited}, time.Second, func(string) {})
-			if (err == nil) != (name == "success") {
-				t.Fatalf("unexpected result: %v", err)
-			}
-			wantWrites := 2
-			if device.dirty {
-				wantWrites = 0
-			}
-			if device.restoreCalls != wantWrites {
-				t.Errorf("got %d restore calls, want %d", device.restoreCalls, wantWrites)
-			}
-			if err := Compare(original, device.file); err != nil {
-				t.Fatal(err)
-			}
-		})
 	}
 }

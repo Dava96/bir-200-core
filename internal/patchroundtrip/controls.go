@@ -1,6 +1,7 @@
 package patchroundtrip
 
 import (
+	"slices"
 	"strconv"
 	"time"
 
@@ -58,12 +59,11 @@ func direct(id, block string, offset int, values []float64, set func(*bank.Patch
 
 func indexed(c control) control {
 	c.raw = func(v float64) int {
-		for index, choice := range c.values {
-			if choice == v {
-				return index
-			}
+		index := slices.Index(c.values, v)
+		if index < 0 {
+			panic("unknown test value")
 		}
-		panic("unknown test value")
+		return index
 	}
 	return c
 }
@@ -75,18 +75,23 @@ func biased(c control, bias int) control {
 
 func spans() (levels, toggle []float64) { return span(0, standardLevelMax), span(0, 1) }
 
+type amplifierField struct {
+	id        string
+	parameter amp.Parameter
+	values    []float64
+}
+
 func amplifier() []control {
 	levels, toggle := spans()
-	fields := []struct {
-		id        string
-		parameter amp.Parameter
-		values    []float64
-	}{
+	return buildAmplifierControls([]amplifierField{
 		{"model", amp.ModelType, span(0, ampLastModel)}, {"gain", amp.Gain, span(0, ampGainMax)}, {"level", amp.Level, levels},
 		{"bass", amp.Bass, levels}, {"middle", amp.Middle, levels}, {"treble", amp.Treble, levels}, {"gainMode", amp.GainSwitch, span(0, ampLastGainMode)},
 		{"solo", amp.SoloSwitch, toggle}, {"soloLevel", amp.SoloLevel, levels},
-	}
-	var out []control
+	})
+}
+
+func buildAmplifierControls(fields []amplifierField) []control {
+	out := make([]control, 0, len(fields))
 	for offset, field := range fields {
 		out = append(out, direct(field.id, amp.Key, offset, field.values, func(p *bank.Patch, v float64) error {
 			return p.Amp().Set(field.parameter, int(v))
@@ -107,23 +112,28 @@ func noise() []control {
 	}
 }
 
+type loopField struct {
+	id        string
+	parameter sendreturn.Parameter
+	values    []float64
+	width     int
+}
+
 func effectsLoop() []control {
 	levels, toggle := spans()
 	loopLevels := span(0, loopLevelMax)
-	fields := []struct {
-		id        string
-		parameter sendreturn.Parameter
-		values    []float64
-		width     int
-	}{
+	return buildLoopControls([]loopField{
 		{"enabled", sendreturn.Switch, toggle, 1},
 		{"mode", sendreturn.LoopMode, span(0, loopLastMode), 1},
 		{"sendLevel", sendreturn.SendLevel, loopLevels, 2},
 		{"returnLevel", sendreturn.ReturnLevel, loopLevels, 2},
 		{"adjust", sendreturn.Adjust, levels, 1},
 		{"position", sendreturn.LoopPosition, toggle, 1},
-	}
-	var out []control
+	})
+}
+
+func buildLoopControls(fields []loopField) []control {
+	out := make([]control, 0, len(fields))
 	offset := 0
 	for _, field := range fields {
 		c := direct(field.id, sendreturn.Key, offset, field.values, func(p *bank.Patch, v float64) error {
@@ -137,15 +147,8 @@ func effectsLoop() []control {
 }
 
 func cabinets(file *backup.File) []control {
-	const lastBuiltIn = 155
-	const firstUserIR = 209
 	levels, toggle := spans()
-	choices := span(0, lastBuiltIn)
-	for index, slot := range file.ImpulseResponseData {
-		if slot != nil {
-			choices = append(choices, float64(firstUserIR+index))
-		}
-	}
+	choices := availableCabinetSelections(file)
 	out := []control{
 		direct("linked", cabinet.Key, 0, toggle, func(p *bank.Patch, v float64) error {
 			p.Cabinet().SetLinked(v != 0)
@@ -158,74 +161,103 @@ func cabinets(file *backup.File) []control {
 			return p.Cabinet().SetAdjust(int(v))
 		}),
 	}
-	for channel, side := range []string{"a", "b"} {
-		block := []string{cabinet.KeyA, cabinet.KeyB}[channel]
-		selection := direct(side+".selection", block, 0, choices, func(p *bank.Patch, v float64) error {
-			return p.Cabinet().SetSelection(cabinet.Channel(channel), cabinet.Selection(v))
-		})
-		selection.width = 4
-		out = append(out, selection,
-			direct(side+".micLevel", block, selection.width, levels, func(p *bank.Patch, v float64) error {
-				return p.Cabinet().SetMicLevel(cabinet.Channel(channel), int(v))
-			}),
-			direct(side+".directMix", block, selection.width+1, levels, func(p *bank.Patch, v float64) error {
-				return p.Cabinet().SetDirectMix(cabinet.Channel(channel), int(v))
-			}))
+	out = append(out, cabinetChannelControls(cabinet.A, "a", cabinet.KeyA, choices, levels)...)
+	return append(out, cabinetChannelControls(cabinet.B, "b", cabinet.KeyB, choices, levels)...)
+}
+
+func availableCabinetSelections(file *backup.File) []float64 {
+	const lastBuiltIn = 155
+	const firstUserIR = 209
+	choices := span(0, lastBuiltIn)
+	for index, slot := range file.ImpulseResponseData {
+		if slot != nil {
+			choices = append(choices, float64(firstUserIR+index))
+		}
 	}
-	return out
+	return choices
+}
+
+func cabinetChannelControls(channel cabinet.Channel, side, block string, choices, levels []float64) []control {
+	selection := direct(side+".selection", block, 0, choices, func(p *bank.Patch, v float64) error {
+		return p.Cabinet().SetSelection(channel, cabinet.Selection(v))
+	})
+	selection.width = 4
+	return []control{
+		selection,
+		direct(side+".micLevel", block, selection.width, levels, func(p *bank.Patch, v float64) error {
+			return p.Cabinet().SetMicLevel(channel, int(v))
+		}),
+		direct(side+".directMix", block, selection.width+1, levels, func(p *bank.Patch, v float64) error {
+			return p.Cabinet().SetDirectMix(channel, int(v))
+		}),
+	}
 }
 
 func equalizer() []control {
-	_, toggle := spans()
-	gains := span(-eqBias, eqBias)
-	frequencies := []float64{20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000}
-	q := []float64{0.5, 1, 2, 4, 8, 16}
+	out := []control{direct("linked", eq.PatchKey, 0, span(0, 1), func(p *bank.Patch, v float64) error {
+		return p.EQ().SetLinked(v != 0)
+	})}
+	ids := equalizerControlIDs()
+	out = append(out, equalizerChannelControls(eq.A, "a", eq.PatchKeyA, ids)...)
+	return append(out, equalizerChannelControls(eq.B, "b", eq.PatchKeyB, ids)...)
+}
+
+func equalizerControlIDs() []string {
 	ids := []string{"enabled", "graphic", "lowGain", "highGain", "parametricLevel", "lowMidFrequency", "lowMidQ", "lowMidGain", "highMidFrequency", "highMidQ", "highMidGain", "graphicLevel"}
 	for i := range 10 {
 		ids = append(ids, "band"+strconv.Itoa(i))
 	}
+	return ids
+}
+
+func equalizerChannelControls(channel eq.Channel, side, block string, ids []string) []control {
+	_, toggle := spans()
+	gains := span(-eqBias, eqBias)
+	frequencies := []float64{20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000}
+	q := []float64{0.5, 1, 2, 4, 8, 16}
 	parameters := []eq.Parameter{
 		eq.Enabled, eq.Mode, eq.LowGain, eq.HighGain, eq.ParametricLevel,
 		eq.LowMidFrequency, eq.LowMidQ, eq.LowMidGain, eq.HighMidFrequency, eq.HighMidQ, eq.HighMidGain,
 		eq.GraphicLevel, eq.Band31Hz5, eq.Band63Hz, eq.Band125Hz, eq.Band250Hz, eq.Band500Hz,
 		eq.Band1kHz, eq.Band2kHz, eq.Band4kHz, eq.Band8kHz, eq.Band16kHz,
 	}
-	out := []control{direct("linked", eq.PatchKey, 0, toggle, func(p *bank.Patch, v float64) error {
-		return p.EQ().SetLinked(v != 0)
-	})}
-	for channel, side := range []string{"a", "b"} {
-		block := []string{eq.PatchKeyA, eq.PatchKeyB}[channel]
-		for offset, id := range ids {
-			parameter := parameters[offset]
-			c := direct(side+"."+id, block, offset, gains, func(p *bank.Patch, v float64) error {
-				return p.EQ().Set(eq.Channel(channel), parameter, v)
-			})
-			switch parameter {
-			case eq.Enabled, eq.Mode:
-				c.values = toggle
-			case eq.LowMidFrequency, eq.HighMidFrequency:
-				c.values = frequencies
-				c = indexed(c)
-			case eq.LowMidQ, eq.HighMidQ:
-				c.values = q
-				c = indexed(c)
-			default:
-				c = biased(c, eqBias)
-			}
-			out = append(out, c)
+	out := make([]control, 0, len(ids))
+	for offset, id := range ids {
+		parameter := parameters[offset]
+		c := direct(side+"."+id, block, offset, gains, func(p *bank.Patch, v float64) error {
+			return p.EQ().Set(channel, parameter, v)
+		})
+		switch parameter {
+		case eq.Enabled, eq.Mode:
+			c.values = toggle
+		case eq.LowMidFrequency, eq.HighMidFrequency:
+			c.values = frequencies
+			c = indexed(c)
+		case eq.LowMidQ, eq.HighMidQ:
+			c.values = q
+			c = indexed(c)
+		default:
+			c = biased(c, eqBias)
 		}
+		out = append(out, c)
 	}
 	return out
 }
 
+func ambienceDurationsMS() []float64 {
+	values := span(1, ambienceMaxTicks)
+	for i := range values {
+		values[i] *= ambienceStepMS
+	}
+	return values
+}
+
 func reverb() []control {
 	levels, toggle := spans()
-	duration := direct("timeMs", ambience.Key, ambienceTimeOffset, span(1, ambienceMaxTicks), func(p *bank.Patch, v float64) error {
+	duration := direct("timeMs", ambience.Key, ambienceTimeOffset, ambienceDurationsMS(), func(p *bank.Patch, v float64) error {
 		return p.Ambience().SetTime(time.Duration(v) * time.Millisecond)
 	})
-	for i := range duration.values {
-		duration.values[i] *= ambienceStepMS
-	}
+
 	duration.raw = func(v float64) int { return int(v) / ambienceStepMS }
 	return []control{
 		direct("mode", ambience.Key, 0, toggle, func(p *bank.Patch, v float64) error {
