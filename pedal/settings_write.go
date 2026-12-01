@@ -17,7 +17,7 @@ type SettingsSnapshot struct {
 	MIDI   midi.ProgramMap
 }
 
-type settingsWrite struct {
+type editorBlockWrite struct {
 	key    string
 	addr   address
 	before []byte
@@ -39,18 +39,24 @@ func (s *Session) WriteSettings(ctx context.Context, previous, updated SettingsS
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pending := make([]settingsWrite, 0, len(writes))
+	if err := s.checkBlockWrites(ctx, writes); err != nil {
+		return err
+	}
+	return s.writeBlocks(ctx, writes)
+}
+
+func (s *Session) checkBlockWrites(ctx context.Context, writes []editorBlockWrite) error {
 	for _, write := range writes {
-		needsWrite, err := s.checkSettingsWrite(ctx, write)
-		if err != nil {
+		if _, err := s.checkBlockWrite(ctx, write); err != nil {
 			return err
 		}
-		if needsWrite {
-			pending = append(pending, write)
-		}
 	}
-	for _, write := range pending {
-		needsWrite, err := s.checkSettingsWrite(ctx, write)
+	return nil
+}
+
+func (s *Session) writeBlocks(ctx context.Context, writes []editorBlockWrite) error {
+	for _, write := range writes {
+		needsWrite, err := s.checkBlockWrite(ctx, write)
 		if err != nil {
 			return err
 		}
@@ -63,7 +69,7 @@ func (s *Session) WriteSettings(ctx context.Context, previous, updated SettingsS
 	return nil
 }
 
-func (s *Session) checkSettingsWrite(ctx context.Context, write settingsWrite) (bool, error) {
+func (s *Session) checkBlockWrite(ctx context.Context, write editorBlockWrite) (bool, error) {
 	actual, err := s.read(ctx, write.addr, len(write.before))
 	if err != nil {
 		return false, fmt.Errorf("read %s: %w", write.key, err)
@@ -77,8 +83,8 @@ func (s *Session) checkSettingsWrite(ctx context.Context, write settingsWrite) (
 	return true, nil
 }
 
-func planSettingsWrites(previous, updated SettingsSnapshot) ([]settingsWrite, error) {
-	var writes []settingsWrite
+func planSettingsWrites(previous, updated SettingsSnapshot) ([]editorBlockWrite, error) {
+	var writes []editorBlockWrite
 	knownSystem := make(map[string]bool, len(systemBlocks))
 	for index, block := range systemBlocks {
 		knownSystem[block.key] = true
@@ -122,7 +128,7 @@ func checkSettingsKeys(previous, updated map[string][]string, supported map[stri
 	return nil
 }
 
-func settingsBlockWrites(key string, addr address, size int, previous, updated map[string][]string) ([]settingsWrite, error) {
+func settingsBlockWrites(key string, addr address, size int, previous, updated map[string][]string) ([]editorBlockWrite, error) {
 	if slices.Equal(previous[key], updated[key]) {
 		return nil, nil
 	}
@@ -134,11 +140,11 @@ func settingsBlockWrites(key string, addr address, size int, previous, updated m
 	if err != nil {
 		return nil, err
 	}
-	var writes []settingsWrite
+	var writes []editorBlockWrite
 	for offset := 0; offset < size; offset += impulseResponseWriteChunk {
 		end := min(offset+impulseResponseWriteChunk, size)
 		if !bytes.Equal(before[offset:end], after[offset:end]) {
-			writes = append(writes, settingsWrite{
+			writes = append(writes, editorBlockWrite{
 				key: key, addr: midiAddress(addr.linearOffset() + offset),
 				before: before[offset:end], after: after[offset:end],
 			})
