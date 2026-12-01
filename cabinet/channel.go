@@ -38,6 +38,29 @@ const (
 
 var channelKeys = [channelCount]string{A: KeyA, B: KeyB}
 
+// ActiveUserIRSlots gives the one-based user IR slot for each cabinet channel,
+// indexed by [A] and [B]. Zero marks a channel with no active user IR. When
+// the channels are linked, only A's stored selection applies.
+func (b *Block) ActiveUserIRSlots() ([2]int, error) {
+	var slots [2]int
+	linked, err := b.Linked()
+	if err != nil {
+		return slots, err
+	}
+	active := slots[:]
+	if linked {
+		active = slots[:B]
+	}
+	for channel := range active {
+		selection, err := b.Selection(Channel(channel))
+		if err != nil {
+			return [2]int{}, err
+		}
+		active[channel] = selection.UserIRSlot()
+	}
+	return slots, nil
+}
+
 // Selection decodes the cabinet position for ch. The position may be reserved.
 func (b *Block) Selection(ch Channel) (Selection, error) {
 	if ch >= channelCount {

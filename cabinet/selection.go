@@ -35,6 +35,15 @@ func UserImpulseResponse(slot int) (Selection, error) {
 	return FirstUserImpulseResponse + Selection(slot-1), nil
 }
 
+// UserIRSlot returns the one-based user IR slot selected by s, or zero for
+// other selections.
+func (s Selection) UserIRSlot() int {
+	if s < FirstUserImpulseResponse || s > LastUserImpulseResponse {
+		return 0
+	}
+	return int(s-FirstUserImpulseResponse) + 1
+}
+
 func (s Selection) supported() bool {
 	return s <= LastUserImpulseResponse
 }
