@@ -1,10 +1,18 @@
 # Capture IR-200 USB audio on Windows
 
-This package supplies the host audio transport for [response measurement](../README.md). It is available for 64-bit Windows. The shared response package remains available on the website API and on other platforms.
+Use the `response/wasapi` package on 64-bit Windows to supply playback and recording to the response measurement package. [Response measurement guide](../README.md)
 
-Connect the pedal over USB, install the BOSS IR-200 driver, and set the pedal to VENDOR USB mode. In Windows, set the playback endpoint `DRY (IR-200)` and recording endpoint `EFX (IR-200)` to stereo at 44.1 kHz. Keep the Windows endpoint names as installed by the driver. The connector uses these two endpoints in shared mode and requires both endpoints to belong to the same pedal. It reports a missing or ambiguous match. A host holding an endpoint in exclusive mode can prevent capture.
+## Set up the pedal and Windows
 
-The following example assumes an open MIDI session and a context from the caller. The transport duplicates playback across both channels and returns recorded left and right samples. Reduce speaker or headphone monitoring before running a test. If the pedal's own input or other applications contribute audio to the route, that audio can appear in the capture. Keep Windows volume settings fixed when comparing captures.
+1. Connect the IR-200 over USB, install the BOSS IR-200 driver, and set the pedal to **VENDOR** USB mode.
+2. In Windows, set playback on **DRY (IR-200)** and recording on **EFX (IR-200)** to stereo at 44.1 kHz. Keep the endpoint names installed by the driver.
+3. Lower speaker or headphone monitoring before capture. For comparable measurements, keep the Windows volumes fixed and keep unrelated audio out of the signal path.
+
+Both endpoints must belong to the same pedal. The transport opens them in shared mode. If it reports a missing or ambiguous match, check the endpoint names and connected pedals. If an app has exclusive control of an endpoint, close that app before retrying.
+
+## Capture a response
+
+With an open MIDI session, pass `wasapi.Transport{}` to `MeasureLive`. The transport plays the same signal on both channels and records left and right in that order.
 
 ```go
 stimulus, err := response.FocusedBass(0.020)
@@ -19,6 +27,6 @@ if err != nil {
 }
 ```
 
-The connector opens and closes its streams for each capture. It uses playback and capture timestamps to align the recording to playback start. The analyzer's settling interval covers route latency. Cancellation stops the streams before returning. Audio interruptions such as dropped packets, loss of the endpoint, and playback underruns return errors. Only one capture can run at a time in the process.
+Run one capture at a time per process. The transport opens and closes the streams for each capture. It aligns the recording with playback and stops the streams on cancellation. Dropped packets, endpoint loss, and playback underruns return errors. The transport leaves patch settings, routing, and Windows settings unchanged.
 
-The connector leaves the patch, routing, and Windows device settings unchanged. Use the platform-independent response package directly to analyze recorded PCM on the website API.
+To analyze existing recordings or use a different platform, use `response.Analyze` directly. [Analyze recordings](../README.md#analyze-recordings)
