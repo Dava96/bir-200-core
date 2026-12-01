@@ -53,11 +53,21 @@ func (p *Patch) SetName(name string) error {
 	return nil
 }
 
+// InputSettingError reports a stored input profile outside the supported range.
+type InputSettingError struct {
+	Value uint8
+}
+
+func (e *InputSettingError) Error() string {
+	return fmt.Sprintf("%s: unsupported setting %d", InputKey, e.Value)
+}
+
 // InputSetting returns the input profile number for the patch, from 1 to 10.
+// An unsupported stored value returns an [InputSettingError].
 func (p *Patch) InputSetting() (uint8, error) {
 	value := p.input[0]
 	if value < MinInputSetting || value > MaxInputSetting {
-		return 0, fmt.Errorf("%s: unsupported setting %d", InputKey, value)
+		return 0, &InputSettingError{Value: value}
 	}
 	return value, nil
 }
