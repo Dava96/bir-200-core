@@ -128,7 +128,7 @@ func TestPatchBundleReusesMatchesAndFillsUnreferencedSlots(t *testing.T) {
 	}
 }
 
-func selectBundleIR(t *testing.T, patch *bank.Patch, channel cabinet.Channel, slot int) {
+func selectBundleIR(t testing.TB, patch *bank.Patch, channel cabinet.Channel, slot int) {
 	t.Helper()
 	selection, err := cabinet.UserImpulseResponse(slot)
 	if err == nil {
@@ -139,7 +139,7 @@ func selectBundleIR(t *testing.T, patch *bank.Patch, channel cabinet.Channel, sl
 	}
 }
 
-func bundleTestIR(t *testing.T, name string, marker byte) ir.Slot {
+func bundleTestIR(t testing.TB, name string, marker byte) ir.Slot {
 	t.Helper()
 	coefficients := make([]byte, wav.CoefficientWordCount*wav.CoefficientWordBytes)
 	coefficients[0] = marker

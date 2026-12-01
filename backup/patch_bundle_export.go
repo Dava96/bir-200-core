@@ -14,27 +14,27 @@ func (f *File) BundlePatch(patch *bank.Patch) (*PatchBundle, error) {
 	if err := patch.Validate(); err != nil {
 		return nil, err
 	}
-	refs, err := patchUserIRs(patch)
+	slots, err := patch.Cabinet().ActiveUserIRSlots()
 	if err != nil {
 		return nil, err
-	}
-	if len(refs) == 0 {
-		return nil, fmt.Errorf("the patch has no active user IR")
 	}
 	record, err := patch.Encode()
 	if err != nil {
 		return nil, err
 	}
 	bundle := &PatchBundle{Version: patchBundleVersion, Patch: record}
-	for _, ref := range refs {
-		if slices.ContainsFunc(bundle.UserIRs, func(ir BundledIR) bool { return ir.Slot == ref.slot }) {
+	for _, slot := range slots {
+		if slot == 0 || slices.ContainsFunc(bundle.UserIRs, func(ir BundledIR) bool { return ir.Slot == slot }) {
 			continue
 		}
-		entry, err := f.readBundledIR(ref.slot)
+		entry, err := f.readBundledIR(slot)
 		if err != nil {
-			return nil, fmt.Errorf("user IR slot %d: %w", ref.slot, err)
+			return nil, fmt.Errorf("user IR slot %d: %w", slot, err)
 		}
 		bundle.UserIRs = append(bundle.UserIRs, entry)
+	}
+	if len(bundle.UserIRs) == 0 {
+		return nil, fmt.Errorf("the patch has no active user IR")
 	}
 	return bundle, nil
 }

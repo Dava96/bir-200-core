@@ -87,7 +87,7 @@ func TestDecodeValidatedPatchChecksOpaqueData(t *testing.T) {
 	}
 }
 
-func factoryPatchRecord(t *testing.T) bank.EncodedBlocks {
+func factoryPatchRecord(t testing.TB) bank.EncodedBlocks {
 	t.Helper()
 	patch, err := bank.FactoryPatch(1)
 	if err != nil {

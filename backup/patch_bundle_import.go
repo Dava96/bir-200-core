@@ -49,12 +49,15 @@ func (f *File) PreparePatchBundle(bundle *PatchBundle) (*PatchBundle, []int, err
 			remapped.UserIRs = append(remapped.UserIRs, entry)
 		}
 	}
-	for _, ref := range refs {
-		selection, err := cabinet.UserImpulseResponse(placements[ref.slot])
+	for channel, slot := range refs {
+		if slot == 0 {
+			continue
+		}
+		selection, err := cabinet.UserImpulseResponse(placements[slot])
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := patch.Cabinet().SetSelection(ref.channel, selection); err != nil {
+		if err := patch.Cabinet().SetSelection(cabinet.Channel(channel), selection); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -112,7 +115,7 @@ func (f *File) reservedBundleSlots() [ir.SlotCount]bool {
 		}
 		for _, channel := range []cabinet.Channel{cabinet.A, cabinet.B} {
 			selection, err := block.Selection(channel)
-			if slot := userIRSlot(selection); err == nil && slot != 0 {
+			if slot := selection.UserIRSlot(); err == nil && slot != 0 {
 				reserved[slot-1] = true
 			}
 		}

@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Dava96/bir-200-core/bank"
-	"github.com/Dava96/bir-200-core/cabinet"
 	"github.com/Dava96/bir-200-core/ir"
 )
 
@@ -60,68 +59,35 @@ func (bundle *PatchBundle) Encode() ([]byte, error) {
 	return data, err
 }
 
-func (bundle *PatchBundle) validate() (*bank.Patch, []cabinetIR, error) {
+func (bundle *PatchBundle) validate() (*bank.Patch, [2]int, error) {
 	if bundle == nil || bundle.Version != patchBundleVersion {
-		return nil, nil, fmt.Errorf("unsupported patch bundle version")
+		return nil, [2]int{}, fmt.Errorf("unsupported patch bundle version")
 	}
 	patch, err := bank.DecodeValidatedPatch(bundle.Patch)
 	if err != nil {
-		return nil, nil, err
+		return nil, [2]int{}, err
 	}
-	refs, err := patchUserIRs(patch)
+	slots, err := patch.Cabinet().ActiveUserIRSlots()
 	if err != nil {
-		return nil, nil, err
+		return nil, [2]int{}, err
 	}
-	required := make(map[int]bool, len(refs))
-	for _, ref := range refs {
-		required[ref.slot] = true
+	required := make(map[int]bool, len(slots))
+	for _, slot := range slots {
+		if slot != 0 {
+			required[slot] = true
+		}
 	}
 	if len(required) == 0 || len(required) != len(bundle.UserIRs) {
-		return nil, nil, fmt.Errorf("patch bundle must include exactly the active user IRs")
+		return nil, [2]int{}, fmt.Errorf("patch bundle must include exactly the active user IRs")
 	}
 	for _, entry := range bundle.UserIRs {
 		if !required[entry.Slot] {
-			return nil, nil, fmt.Errorf("unexpected or repeated user IR slot %d", entry.Slot)
+			return nil, [2]int{}, fmt.Errorf("unexpected or repeated user IR slot %d", entry.Slot)
 		}
 		delete(required, entry.Slot)
 		if _, err := ir.NewSlotFromCoefficients(entry.Name, entry.Filename, entry.Coefficients); err != nil {
-			return nil, nil, fmt.Errorf("user IR slot %d: %w", entry.Slot, err)
+			return nil, [2]int{}, fmt.Errorf("user IR slot %d: %w", entry.Slot, err)
 		}
 	}
-	return patch, refs, nil
-}
-
-type cabinetIR struct {
-	channel cabinet.Channel
-	slot    int
-}
-
-func patchUserIRs(patch *bank.Patch) ([]cabinetIR, error) {
-	block := patch.Cabinet()
-	linked, err := block.Linked()
-	if err != nil {
-		return nil, err
-	}
-	channels := []cabinet.Channel{cabinet.A}
-	if !linked {
-		channels = append(channels, cabinet.B)
-	}
-	var refs []cabinetIR
-	for _, channel := range channels {
-		selection, err := block.Selection(channel)
-		if err != nil {
-			return nil, err
-		}
-		if slot := userIRSlot(selection); slot != 0 {
-			refs = append(refs, cabinetIR{channel, slot})
-		}
-	}
-	return refs, nil
-}
-
-func userIRSlot(selection cabinet.Selection) int {
-	if selection < cabinet.FirstUserImpulseResponse || selection > cabinet.LastUserImpulseResponse {
-		return 0
-	}
-	return int(selection-cabinet.FirstUserImpulseResponse) + 1
+	return patch, slots, nil
 }
