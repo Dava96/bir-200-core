@@ -1,12 +1,23 @@
-# Patch response calibration
+# Estimate the IR-200 amp and cabinet response
 
-The bundled calibration was derived from USB bench captures on one BOSS IR-200 on 28 November 2026. The bench used the Windows VENDOR USB driver version 1.0.0. The pedal firmware version was unverified.
+Call `estimate.Patch` with the amp and cabinet blocks to preview their magnitude response without a connected pedal. Pass `nil` for a block you don't need. The result includes the amp curve, both cabinet curves, and the two combined paths when their inputs are available.
+
+```go
+preview, err := estimate.Patch(patch.Amp(), patch.Cabinet())
+if err != nil {
+    return err
+}
+```
+
+A nil curve means that the estimate is unavailable. Gaps mark frequencies without usable calibration. The model covers factory cabinets and approximates Mic Level and Direct Mix as linear wet and dry amplitudes. It adds amp and cabinet magnitudes in decibels for each combined path. For amp profiles with fewer than two measured levels, it uses 0.3 dB per step relative to 50.
+
+The estimate covers the amp and factory cabinet under the reference stimulus. Measure the pedal for user IRs, patch EQ, ambience, the effects loop, or changes in drive from the player's input. [Response measurement guide](../README.md)
 
 ## Rebuild the calibration
 
-The committed gzip asset lets a clean checkout build and test the estimator. Rebuilding that asset requires the original processed bench exports, which are outside this repository. The generator packages those exports and has no hardware capture step.
+The repository includes the calibration asset needed to build and test the estimator. To regenerate it, obtain the original processed bench exports separately. The generator reads those exports without capturing audio.
 
-From the repository root, pass the directory containing the exports to the Go command.
+From the repository root, pass the export directory to the generator.
 
 ```sh
 go run ./tools/build-response-calibration /path/to/bench-exports response/estimate/calibration.json.gz
@@ -21,21 +32,28 @@ go run ./tools/build-response-calibration /path/to/bench-exports response/estima
 | `tone-interaction-corrections/calibration-corrections.csv` | Measured pair and three-way residuals |
 | `dense-response-retest/dense-factory-cabinet-responses.csv` | Factory cabinet magnitudes and relative phases on a shared frequency grid |
 
-The bundled asset contains 103 amp frequencies, 237 amp anchors, 266 volume anchors, and 155 factory cabinet traces on a reduced grid of 355 frequencies.
+The bundled asset contains 103 amp frequencies, 237 amp anchors, 266 volume anchors, and 155 factory cabinet traces on a reduced grid of 355 frequencies. The original bench used one BOSS IR-200 on November 28, 2026, with the Windows VENDOR USB driver version 1.0.0. The bench didn't verify the pedal firmware version.
 
 ## Repeat the bench measurements
 
-Use the [response measurement API](../README.md) and its [Windows USB audio adapter](../wasapi/README.md). Repeating the experiment produces fresh measurements. Rebuilding the same asset requires the original exports.
+Use the Windows adapter and the measurement API. Keep the exact playback samples, firmware version, USB settings, and capture procedure with the exports. Phase and per-tone levels can affect nonlinear responses. [Windows USB audio adapter](../wasapi/README.md) · [Measurement API](../README.md)
 
-- **Amp baseline.** Route identical signals to both USB DRY channels and capture stereo EFX at 44.1 kHz. Put both cabinets and ambience in THRU and disable patch EQ, send/return, and noise suppression. Use the 103-tone, 8,192-sample broadband grid at 0.020 full-scale peak. Record THRU and every amp at Gain 0, 20, 60, 90, and 120 in LOW, MIDDLE, and HIGH. Reference settings use Level, Solo Level, Bass, Middle, and Treble at 50. Measure silence and repeat reference captures.
-- **Levels.** Sweep Level and Solo Level independently at 0, 25, 75, and 100 for Gain 20 LOW, 60 MIDDLE, and 120 HIGH. Keep Solo off for the Level sweeps and on for the Solo Level sweeps. Use the corresponding level-50 gain grid or Solo capture as the reference. Keep the other level control at 50. Reject captures with peaks at or above 0.98 full scale. The generator takes the median of the qualified differences from 100 Hz to 4 kHz.
-- **Tone controls.** At Gain 20, 60, and 120, measure each knob at 0, 50, and 100 across all modes and both Solo states. Keep the other knobs at 50 and repeat the all-50 midpoint for each context. Measure the single-knob positions 25 and 75 in the follow-up contexts at 20 LOW, 60 MIDDLE with both Solo states, and 120 HIGH with Solo on. For pair and three-way correction captures, use the 0 and 100 corners. Subtract the single-knob deltas for each pair residual, then subtract the single and pair terms for each three-way residual. Record amp Level when reducing it for headroom.
-- **Factory cabinets.** With the amp at THRU and cabinet adjustment at 0, set A to the factory selection and B to THRU. Use Mic Level 100 and Direct Mix 0 for the active cabinet. Capture at 0.105 full-scale peak on the dense 8,192-sample grid with bins from about 5.38 Hz through 20 kHz. Divide the complex A/B response by the interpolated A/B reference with both cabinets at THRU. Export dB magnitude and relative phase in degrees for all 155 selections. Leave unusable bins blank.
+### Amp baseline
 
-When repeating the bench, record the stimulus PCM, firmware, USB settings, and capture procedure with the exports. The committed measurement APIs can generate signals on the same grids. Input phase and per-tone drive can affect a nonlinear amp response.
+1. Route identical signals to both USB **DRY** channels and capture stereo **EFX** at 44.1 kHz.
+2. Set both cabinets and ambience to **THRU**. Turn off patch EQ, the effects loop, and noise suppression.
+3. Play the 103-tone, 8,192-sample broadband waveform at a peak of 0.020 full scale.
+4. Record **THRU** and every amp at Gain 0, 20, 60, 90, and 120 in each gain mode. Set Level, Solo Level, Bass, Middle, and Treble to 50 for the reference. Measure silence and repeat reference captures.
 
-## Interpret the estimate
+### Level and tone sweeps
 
-The estimator interpolates measured amp gain and tone changes and adds Level and Solo Level offsets. Profiles with fewer than two measured levels use 0.3 dB per step relative to 50. The cabinet model approximates Mic Level and Direct Mix as linear wet and dry amplitudes. Combined paths add the amp and cabinet magnitudes in dB.
+- **Level sweeps.** Measure Level and Solo Level separately at 0, 25, 75, and 100 for Gain 20 **LOW**, 60 **MIDDLE**, and 120 **HIGH**. Keep Solo off for Level and on for Solo Level. Keep the other level control at 50 and use the matching level-50 capture as the reference. Reject peaks of 0.98 full scale or higher. The generator takes the median qualified difference across 100 Hz–4 kHz.
+- **Single knobs.** At Gain 20, 60, and 120, measure each tone knob at 0, 50, and 100 across all gain modes and both Solo states. Keep the other knobs at 50 and repeat the all-50 midpoint for each context. Measure 25 and 75 at Gain 20 **LOW**, Gain 60 **MIDDLE** with both Solo states, and Gain 120 **HIGH** with Solo on.
+- **Interactions.** Use the 0 and 100 corners for pair and three-way captures. Subtract the single-knob deltas from each pair. Subtract the single-knob and pair terms from each three-way capture. Record amp Level if you lower it to gain headroom.
 
-A gap indicates unavailable calibration. User IR slots have no factory measurements. Patch EQ, ambience, the effects loop, and drive changes from the player's signal are outside the estimate.
+### Factory cabinets
+
+1. Set the amp to **THRU** and cabinet adjustment to 0. Set cabinet A to the factory selection and cabinet B to **THRU**. Set Mic Level to 100 and Direct Mix to 0 on the active cabinet.
+2. Capture at 0.105 full-scale peak on the dense 8,192-sample grid with bins from about 5.38 Hz through 20 kHz.
+3. Divide the complex A/B response by the interpolated A/B reference with both cabinets at **THRU**.
+4. Export magnitude in decibels and relative phase in degrees for all 155 selections. Leave unusable bins blank.

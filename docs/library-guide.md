@@ -1,28 +1,28 @@
-# BIR-200 Core library guide
+# Work with IR-200 backup files
 
-## Backup editing
+Use the `backup` package to edit files exported by BOSS IR Loader. To work with a connected pedal, use the pedal package instead. [Pedal guide](../pedal/README.md)
 
-Use `backup.Decode` to open an IR Loader export. System and table setters update the file in place. To edit a patch, call `File.Patch(memory)`, edit the returned patch, and call `File.SetPatch(memory, patch)` before `File.Encode()`. The codec preserves unknown top-level sections, unknown patch blocks, empty IR slots, and existing encrypted coefficients. Encoding produces equivalent JSON and may change whitespace and object key order.
+## Edit and save a backup
 
-```go
-file, err := backup.Decode(data)
-if err != nil {
-    return err
-}
-if err := file.System.Set(system.AutoOff, system.AutoOffTwentyMinutes); err != nil {
-    return err
-}
-if err := file.MIDI.SetDestination(128, 127); err != nil {
-    return err
-}
-encoded, err := file.Encode()
-```
+1. Read the backup bytes and pass them to `backup.Decode`.
+2. Call `file.Patch(memory)` with a memory number starting at 1. The returned patch is independent of the backup. Apply your changes, then call `file.SetPatch(memory, patch)`. System and table setters edit the in-memory backup directly.
+3. Call `file.Encode()` to serialize the backup. It preserves unknown top-level sections, unknown patch blocks, empty IR slots, and existing encrypted coefficients. JSON whitespace and key order can change.
 
-Use `file.ReplaceFile(path, data, recovery)` to save over an existing backup. Pass the exact bytes read from the destination as `data`. To preserve a recovery copy, pass a `backup.RecoveryCopy` with an existing directory and a file name pattern such as `bank-recovery-*.alb`. On success, use the returned `Contents` as the expected bytes for the next save. If a later step fails after the recovery copy is created, the result still includes its path.
+Use `file.ReplaceFile(path, expected, recovery)` when saving over an existing regular file. Pass the exact bytes you read or last saved at that path as `expected`. If the backup changed on disk, reopen it before reapplying your edits. To create a recovery copy, pass a `backup.RecoveryCopy` with an existing directory and a filename pattern such as `bank-recovery-*.alb`.
 
-## User IR import
+On success, use the returned `Contents` as the expected bytes for the next save. The result includes `RecoveryPath` once the copy completes, even if the replacement later fails. [Save API](../backup/replace.go)
 
-`File.ImportWAV(slot, filename, wavBytes, channel)` converts a WAV and replaces the selected user IR in the in-memory backup. Slots run from 1 to 128. Use channel 0 for mono or stereo left and 1 for stereo right. To keep both sides, import them into two slots. Call `File.Encode()` to serialize the result.
+## Share a patch with user IRs
+
+1. Read the source patch with `file.Patch(memory)`. Call `file.BundlePatch(patch)` to include the IRs used by its active cabinets. Call the bundle's `Encode` method to write the validated JSON.
+2. Call `backup.DecodePatchBundle` on import. Use the destination backup's `PreparePatchBundle` to remap slot references. It prefers IRs with identical coefficients, then unused empty slots.
+3. Call `ApplyPatchBundleIRs` with the prepared bundle to populate the assigned slots. Decode the prepared `Patch` with `bank.DecodeValidatedPatch`, then call `SetPatch` with the destination memory. Save the backup to persist both changes.
+
+Preparation returns the slots it would populate without modifying the backup. It returns an error if an IR needs a slot and none is free. [Bundle import API](../backup/patch_bundle_import.go)
+
+## Import a WAV into a backup
+
+Call `file.ImportWAV(slot, filename, wavBytes, channel)` with a slot number in 1–128. Select channel `0` for mono or stereo left and `1` for stereo right. Import into separate slots to keep both channels. The import replaces the chosen slot in memory. Save the backup to persist the change.
 
 ```go
 if err := file.ImportWAV(1, "my-cabinet.wav", wavBytes, 0); err != nil {
@@ -31,21 +31,23 @@ if err := file.ImportWAV(1, "my-cabinet.wav", wavBytes, 0); err != nil {
 encoded, err := file.Encode()
 ```
 
-The importer accepts mono and stereo RIFF/WAVE at 44.1, 48 and 96 kHz with 8-, 16-, 24- or 32-bit integer PCM, or 32-bit IEEE float samples. The first channel determines the onset for both channels. Up to 500 ms after that onset contributes to the cabinet model. A silent file or a clip too short to measure the normalization band returns an error. The display name uses up to 16 characters of the filename stem, with non-ASCII characters replaced by `?`. Stereo selections add `[L]` or `[R]`. The original filename field holds up to 127 UTF-8 bytes on import.
+The importer accepts mono or stereo WAV at 44.1, 48, or 96 kHz. It supports 8-, 16-, 24-, and 32-bit integer PCM or 32-bit IEEE float samples. The first channel determines the onset for both channels. The importer uses up to 500 ms after the onset and rejects silence or clips too short to measure the normalization band.
 
-With `github.com/Dava96/bir-200-core/ir` imported as `ImpulseResponse`, `ImpulseResponse.ConvertWAV` returns the native little-endian coefficient words for one channel. `Slot.Coefficients()` returns the same representation from an existing encrypted backup entry.
+The pedal display name uses up to 16 characters from the filename stem and substitutes `?` for non-ASCII characters. Stereo selections add `[L]` or `[R]`. The original filename field holds up to 127 UTF-8 bytes. To obtain native little-endian coefficient words, use `ir.ConvertWAV` for WAV input or `Slot.Coefficients` for existing backup entries.
 
-Use `file.SwapImpulseResponseSlots(first, second)` to exchange two complete user IR entries in the backup, then call `file.Encode()`. An empty slot can be either endpoint. Patches and cabinet favorites continue to reference their existing slot numbers.
+Call `file.SwapImpulseResponseSlots(first, second)` to exchange two entries. You can move an IR by swapping it with an empty slot. Patches and cabinet favorites keep their original slot numbers. Save the backup to persist the swap.
 
 ## Go documentation style
 
-Document new public APIs with a doc comment immediately above the declaration. Open with a complete sentence that names the declaration and states what it does. Start package summaries with `Package name`. A type can start with an article, as in “A File …”. Keep the first sentence useful on its own because Go uses it as the synopsis. See the [Go doc comment guide](https://go.dev/doc/comment) and [the backup package](../backup/file.go).
+Write a doc comment immediately before each new public API declaration. Start with a complete sentence that names the declaration and describes its purpose. Start package summaries with `Package name`. A type summary can begin with an article, as in “A File represents an IR-200 backup.” The first sentence should make sense on its own as a synopsis. [Go doc comments](https://go.dev/doc/comment) · [Backup example](../backup/file.go)
 
-Read the implementation and tests first. Explain the behavior that changes how callers use the API. For a backup edit, that includes when the change becomes part of the file. For a pedal write, it includes what can have changed after an error and how to retry. Put shared rules on the package or type and link to them from related methods. Use a worked example for calls that need to happen in sequence. See [the backup editing example](../backup/file.go) and [the pedal recovery comments](../pedal/patch.go).
+Document caller-visible behavior. For a backup edit, explain when changes take effect. For a pedal write, explain what can change after an error and how to retry. Put shared rules on the package or type, link to them from related methods, and show a worked example when call order matters. [Pedal recovery example](../pedal/patch.go)
 
-Use blank comment lines between paragraphs and on either side of a `# Heading`. Indent code examples. Use `[File.Encode]` for a Go symbol and `[format guide]: URL` to define an external link on a separate line. Start a deprecation paragraph with `Deprecated: ` and explain the reason or give the replacement when one exists. See [io/fs](https://pkg.go.dev/io/fs#hdr-Path_Names) for package sections and [crypto/rc4](https://pkg.go.dev/crypto/rc4#Cipher.Reset) for a deprecation notice.
+Leave blank comment lines between paragraphs and on both sides of a `# Heading`. Indent code examples. Use `[File.Encode]` to link to a Go symbol and `[format guide]: URL` to define an external link on a separate line. Begin deprecation notices with `Deprecated:` and explain the reason or name a replacement. [Package sections](https://pkg.go.dev/io/fs#hdr-Path_Names) · [Deprecation example](https://pkg.go.dev/crypto/rc4#Cipher.Reset)
 
-Go CI runs the documentation checks on pull requests and pushes to main. To run them locally, install [Vale 3.29.0](https://github.com/vale-cli/vale/releases/tag/v3.29.0) and run these commands from the repository root.
+## Check documentation locally
+
+Install Vale 3.29.0 and run the following commands from the repository root. [Vale release](https://github.com/vale-cli/vale/releases/tag/v3.29.0)
 
 ```console
 vale --no-global sync
@@ -54,4 +56,4 @@ vale --no-global test --coverage .vale/styles/GoDoc
 golangci-lint run ./...
 ```
 
-[Vale’s GoDoc rules](../.vale/styles/GoDoc) check package-synopsis punctuation, heading markers and spacing for capitalized headings, fenced code blocks, inline Markdown links to URLs, deprecation paragraphs, and tags such as `@param`. These formatting checks are errors. Vale also warns about common repeated words and suggests shorter phrases such as “before” for “prior to.” The prose warnings are advisory. The Go linter’s `revive` rules check the opening names of documented declarations and packages. Review each comment against the behavior callers rely on.
+The existing GoDoc rules check Go comments. Vale applies the Google style to the READMEs and this guide. These checks also run in Go CI. [Google style rules](https://vale.sh/explorer/Google) · [GoDoc rules](../.vale/styles/GoDoc)

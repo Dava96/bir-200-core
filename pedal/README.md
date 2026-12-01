@@ -1,29 +1,31 @@
-# Live editing an IR-200 patch
+# Work with an IR-200 over USB MIDI
 
-Use the IR-200's ordinary USB MIDI input and output. In VENDOR mode install the BOSS driver for the host OS. The application owns its MIDI driver. RtMidi uses WinMM on Windows and CoreMIDI on macOS and requires cgo when building the application. The core library itself imports only the Go port interfaces.
+Use the `pedal` package to read and edit a connected IR-200, manage its user impulse responses (IRs), or back up and restore the device.
+
+## Connect to a pedal
+
+1. Connect the pedal over USB. In **VENDOR** USB mode, install the BOSS driver for your operating system.
+2. Open a MIDI driver and pass it to `pedal.Connect`. To select ports yourself, pass dedicated input and output ports to `pedal.Open`.
+3. Close the session before closing the driver. The session stops listening and closes its ports.
+
+Your app supplies the driver. For example, import `gitlab.com/gomidi/midi/v2/drivers/rtmididrv` to use RtMidi. Enable `cgo` and install a C and C++ toolchain to build with RtMidi. It uses WinMM on Windows and CoreMIDI on macOS. Hardware verification used Windows. The macOS backend still needs verification with a physical pedal.
+
+## Audition a patch and save it to memory
+
+`ReadLive` returns the selected memory and its edit buffer, including unsaved front-panel changes. `EditLive` updates and verifies changed blocks in that buffer. Keep the same memory selected throughout the edit. The session holds its lock while the callback runs. Edit only the supplied patch and return an error to cancel before any writes.
+
+The following example increments the live gain by one step, then saves the edited patch to the original memory. It assumes an open session and imports the core `amp` and `bank` packages.
 
 ```go
-driver, err := rtmididrv.New()
-if err != nil {
-    return err
-}
-defer driver.Close()
-
-session, err := pedal.Connect(driver)
-if err != nil {
-    return err
-}
-defer session.Close()
-
-memory, patch, err := session.ReadLive(ctx)
-if err != nil {
-    return err
-}
-gain, err := patch.Amp().Value(amp.Gain)
+memory, _, err := session.ReadLive(ctx)
 if err != nil {
     return err
 }
 err = session.EditLive(ctx, memory, func(current *bank.Patch) error {
+    gain, err := current.Amp().Value(amp.Gain)
+    if err != nil {
+        return err
+    }
     return current.Amp().Set(amp.Gain, min(gain+1, amp.MaxGain))
 })
 if err != nil {
@@ -39,31 +41,32 @@ if selected != memory {
 return session.SaveToMemory(ctx, memory, edited)
 ```
 
-Import the native driver from `gitlab.com/gomidi/midi/v2/drivers/rtmididrv`. For manual port selection, pass dedicated input and output ports to `pedal.Open`. Closing the session stops listening and closes the ports. Close the driver afterward.
+Use `ReadMemory(ctx, n)` to read any stored patch in memories 1–128 without recalling it. `SaveToMemory` writes the known patch parameters and verifies the stored blocks. It uses the IRs already in the pedal's referenced slots. Transfer user IR audio, system settings, and MIDI tables separately.
 
-`ReadLive` reads the temporary edit buffer including unsaved panel edits. `EditLive` reads the current buffer, invokes the callback, and verifies changed blocks over USB. It checks the expected memory before each write. Return an error from the callback to discard an edit. The callback runs while the session is locked and should only edit the supplied patch.
+An interrupted write can leave some blocks updated. After a failed live edit, read the buffer again before repeating a relative change. To retry a stored-memory write, pass the same patch to `SaveToMemory`. The session reads the destination again and writes the remaining differences.
 
-`ReadMemory(ctx, n)` reads stored memory 1–128 without recalling it. `SaveToMemory(ctx, n, patch)` replaces the known patch parameters in that destination. The patch may come from `ReadLive` or an opened backup's `Patch` method. A successful save verifies every stored block. Patch saves reference the pedal's existing IR slots. They do not transfer a bank's IR audio, system settings, or MIDI tables.
+## Load a patch editor
 
-The IR-200 accepts writes block by block. An interrupted operation can leave some blocks updated. After a failed live edit, read the live state again before applying a relative change. A saved-memory write can be retried with the same patch; the session reads the destination again and writes the remaining differences. The pedal cannot lock its front panel during a transfer through this API, so keep the same memory selected during a live edit.
-
-Windows hardware checks covered temporary edits and a direct stored patch-name write in memory 001 that survived a power cycle. The macOS MIDI backend still needs testing on a physical Mac.
+- Use `ReadEditor` to load stored patch blocks, editor settings, and user IR names and filenames. The optional progress callback counts completed memories and IR slots.
+- Use `ReadUserIR` to read the coefficients for one slot. Use `ReadUserIRs` when a portable patch import needs every slot.
+- After writing stored patches, pass the previous and written patch tables to `RefreshSelectedMemory`. It recalls the selected slot through the MIDI program map when the live buffer matches the previous stored patch. It preserves unsaved panel edits and reports when MIDI reception or the program map prevents recall.
+- To update system settings and the MIDI program map independently of patches and IRs, pass the previous and updated snapshots to `WriteSettings`. The session checks for conflicts before writing and verifies each changed block it writes.
 
 ## Import a WAV into a physical IR slot
 
-Use an open pedal session to install one selected channel directly into a physical user slot:
+Use `ImportWAV` with a slot number in 1–128. Pass channel `0` for mono or stereo left. Pass `1` for stereo right. The import replaces the slot and changes the sound for any patch that references it.
 
 ```go
 err := session.ImportWAV(ctx, 128, "my-cab.wav", wavBytes, 0)
 ```
 
-The destination is 1–128. Channel 0 selects mono or stereo left, and 1 selects stereo right. This replaces the destination IR, including the sound used by any patch referencing that slot. After transfer, the session reads the display name, filename and all coefficient bytes back from the device. On cancellation, disconnection or a verification error, the slot may be partially updated. Reconnect and repeat the complete import to recover it. Use the patch cabinet selection separately to audition the slot.
+The session verifies the display name, filename, and coefficients after the transfer. An interrupted or failed transfer can leave the slot partially updated. Reconnect if necessary and repeat the full import. To audition the imported IR, select its slot in the patch's cabinet settings.
 
 ## Swap two user IR slots
 
-Call `session.SwapImpulseResponseSlots(ctx, first, second)` with slot numbers 1–128. It reads the two slot records, exchanges their names, filename records and coefficients, and verifies the writes. Swapping with an empty slot moves the IR. Patches and favorites keep their slot numbers.
+Call `SwapImpulseResponseSlots(ctx, first, second)` with two slot numbers in 1–128. An empty slot works as a destination when moving an IR. Patches and cabinet favorites keep their slot numbers.
 
-The device receives multiple writes. After an interrupted swap, the session attempts to restore the original records. If recovery also fails, retain the returned error, reconnect the same pedal and restore the snapshots before making further changes to those slots:
+If the swap fails after writing begins, the session attempts to restore the original slots. If that also fails, keep the error and reconnect the same pedal. Restore the snapshots before changing either slot again.
 
 ```go
 var recovery *pedal.ImpulseResponseSwapRecoveryError
@@ -72,26 +75,19 @@ if errors.As(err, &recovery) {
 }
 ```
 
-Recovery snapshots live in the error object in application memory. Keep a backup if recovery must survive closing the application.
-
-## Load a patch editor
-
-Call `ReadEditor` with an optional progress callback to load the stored patch blocks, editor settings, and user IR names and filenames. The callback counts completed memories and IR slots. Use `ReadUserIR` to fetch coefficients for a single slot, or `ReadUserIRs` to fetch every slot for a portable patch import.
-
-After writing selected stored patches, pass the previous and written patch tables to `RefreshSelectedMemory`. The session recalls the current slot through the configured MIDI program map when the live buffer matches the previous stored patch. The recall leaves unsaved front-panel edits in place and reports when MIDI reception or the program map prevents a refresh.
-
-Call `WriteSettings` with the previous and updated system settings and MIDI program map to save settings independently of stored patches and IRs. The session checks the changed blocks against the previous and updated values before writing and verifies each written block.
+The error holds the recovery snapshots in memory. Keep a separate backup if you need those records after closing the app.
 
 ## Back up the pedal
 
-Call `file, err := session.ReadBackup(ctx)` on an open session. On success, `file.Encode()` returns the complete IR-200 `.alb` for saving to disk. The read includes all 128 stored memories, system settings and selected memory, MIDI program map, cabinet favorites, IR order and all 128 user IR slots. Empty slots encode as JSON `null`.
+Call `ReadBackup(ctx)`, then use `file.Encode()` to serialize the result to an `.alb` file. The backup contains all 128 stored memories, system settings, the selected memory, the MIDI program map, cabinet favorites, IR order, and all 128 user IR slots. Empty slots encode as JSON `null`.
 
-Keep the pedal settings and stored memories stable during the read. The pedal serves the backup in multiple requests. Unsaved edits in the current edit buffer are available separately through `ReadLive`. Cancellation or a failed read returns an error and no file.
+Keep the pedal settings and stored memories stable during the read. Use `ReadLive` to access unsaved buffer edits separately. If the read fails or you cancel it, `ReadBackup` returns an error and no file.
 
 ## Restore a complete backup
 
-Open the source file with `backup.Decode(data)`, then call `session.RestoreBackup(ctx, file)`. The operation checks the revision, block layout and IR payloads before writing. Use a complete revision 0000 IR-200 backup. The pedal must already use the USB mode recorded in the file. Change that mode on the panel with USB disconnected if the modes differ.
+1. Save any unsaved edits you want to keep and back up the current pedal state if you might need it later.
+2. Open a complete revision `0000` IR-200 file with `backup.Decode(data)`.
+3. Confirm that the pedal uses the USB mode recorded in the file. To change modes, disconnect USB and use the front panel.
+4. Call `RestoreBackup(ctx, file)` and leave the pedal controls alone until verification finishes.
 
-Restore compares the file with the pedal, writes differing user IR slots and stored patch or settings blocks, and applies selected memory last. It then reads every file-backed block again, including the names, filename padding and coefficients of populated slots. Success means the readback matched the file's decoded device bytes. A null IR slot restores as empty. The file contains no underlying sample data for an empty slot.
-
-Save any unsaved edits you want to keep before restoring and leave the front panel alone during transfer. An interruption can leave a partial restore. Reconnect and retry with the same file to complete it. Keep a separate backup of the previous state if you want to return to it.
+The session validates the file before writing. It writes differences, applies the selected memory last, and verifies every file-backed block and user IR slot. A JSON `null` IR slot clears the destination. An interruption can leave a partial restore. Reconnect and retry with the same backup.
