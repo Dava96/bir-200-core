@@ -74,6 +74,12 @@ if errors.As(err, &recovery) {
 
 Recovery snapshots live in the error object in application memory. Keep a backup if recovery must survive closing the application.
 
+## Load a patch editor
+
+Call `ReadEditor` with an optional progress callback to load the stored patch blocks, editor settings, and user IR names and filenames. The callback counts completed memories and IR slots. Use `ReadUserIR` to fetch coefficients for a single slot, or `ReadUserIRs` to fetch every slot for a portable patch import.
+
+After writing selected stored patches, pass the previous and written patch tables to `RefreshSelectedMemory`. The session recalls the current slot through the configured MIDI program map when the live buffer matches the previous stored patch. The recall leaves unsaved front-panel edits in place and reports when MIDI reception or the program map prevents a refresh.
+
 ## Back up the pedal
 
 Call `file, err := session.ReadBackup(ctx)` on an open session. On success, `file.Encode()` returns the complete IR-200 `.alb` for saving to disk. The read includes all 128 stored memories, system settings and selected memory, MIDI program map, cabinet favorites, IR order and all 128 user IR slots. Empty slots encode as JSON `null`.
