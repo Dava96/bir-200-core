@@ -14,6 +14,6 @@ Store raw patch bytes as `byte` (the Go alias for `uint8`). For stored integer p
 
 Name parameter limits, encoded widths, and block counts for their meaning in the IR-200 format. Reuse the constants in validation and boundary tests, including tests one step outside each limit. Keep independent expectations from the format specification or a saved patch so a change to a constant can be detected. Run `golangci-lint run ./...` to check for magic numbers. Review domain-specific uses of 0 and 1 as well.
 
-# Current Status 
+# Release compatibility
 
-- This package is in development and is not used or relied on by any project, with that in mind we can freely change the API to find what fits best
+Preserve compatibility for existing Go callers within v1. Follow semantic versioning for future releases.

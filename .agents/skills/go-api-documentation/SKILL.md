@@ -81,6 +81,6 @@ State what callers get when they omit configuration. The `bytes.Buffer` type com
 
 ## Check the result
 
-Follow the [repository's Go documentation style](../../../README.md#go-documentation-style) for headings, indented examples, links, and deprecations. Run `gofmt` on edited Go files and inspect representative comments with `go doc`. Run `go test` for examples you add or change.
+Follow the [repository's Go documentation style](../../../docs/library-guide.md#go-documentation-style) for headings, indented examples, links, and deprecations. Run `gofmt` on edited Go files and inspect representative comments with `go doc`. Run `go test` for examples you add or change.
 
 From the repository root, run `vale --no-global .` and `golangci-lint run ./...`. Run `vale --no-global sync` if the Go grammar has not been installed. Use Vale's formatting errors and prose warnings to revise the draft. `revive` checks declaration openings. Read the rendered synopsis on its own and verify that the comment gives callers the conditions, results, and recovery steps they need.
