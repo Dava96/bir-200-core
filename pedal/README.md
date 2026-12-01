@@ -80,6 +80,8 @@ Call `ReadEditor` with an optional progress callback to load the stored patch bl
 
 After writing selected stored patches, pass the previous and written patch tables to `RefreshSelectedMemory`. The session recalls the current slot through the configured MIDI program map when the live buffer matches the previous stored patch. The recall leaves unsaved front-panel edits in place and reports when MIDI reception or the program map prevents a refresh.
 
+Call `WriteSettings` with the previous and updated system settings and MIDI program map to save settings independently of stored patches and IRs. The session checks the changed blocks against the previous and updated values before writing and verifies each written block.
+
 ## Back up the pedal
 
 Call `file, err := session.ReadBackup(ctx)` on an open session. On success, `file.Encode()` returns the complete IR-200 `.alb` for saving to disk. The read includes all 128 stored memories, system settings and selected memory, MIDI program map, cabinet favorites, IR order and all 128 user IR slots. Empty slots encode as JSON `null`.
