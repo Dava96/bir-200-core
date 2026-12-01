@@ -1,7 +1,7 @@
 // Package bank decodes individual IR-200 memories and encodes edited patches.
 // Use [DecodePatch] on an encoded memory, then edit it through the [Patch]
 // methods. [Patch.Encode] writes the edited settings back with any preserved
-// blocks.
+// blocks. Use [DecodeValidatedPatch] to check a record before importing it.
 package bank
 
 import (
