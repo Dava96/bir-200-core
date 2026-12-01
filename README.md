@@ -8,7 +8,7 @@ BIR-200 Core is the Go library behind the BIR-200 desktop editor for the BOSS IR
 
 ## Install
 
-Use Go 1.27.4 or later and configure Git access to this private repository. Include `github.com/Dava96/bir-200-core` in `GOPRIVATE`. From your Go project, run the following command to pin the library.
+Use Go 1.27.4 or later. From your Go project, run the following command to pin the library.
 
 ```sh
 go get github.com/Dava96/bir-200-core@v1.0.0
@@ -23,3 +23,9 @@ go get github.com/Dava96/bir-200-core@v1.0.0
 | Capture the pedal's audio response | [Measure the response](response/README.md) |
 | Preview the amp and cabinet response without a pedal | [Estimate the response](response/estimate/README.md) |
 | Verify a desktop edit through a saved bank or a connected pedal | [Run a patch round-trip test](tools/patch-roundtrip/README.md) |
+
+## Contribute
+
+Open a pull request against `main` and describe what changed and how you tested it. Before merging, the pull request must be up to date with `main`, pass all Go CI checks, receive at least one approving review, and have all review conversations resolved. New commits dismiss existing approvals.
+
+For local documentation checks, see the library guide. [Check documentation locally](docs/library-guide.md#check-documentation-locally)
