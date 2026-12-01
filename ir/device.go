@@ -40,6 +40,24 @@ func NewSlotFromDevice(name, filename, coefficients []byte) (Slot, error) {
 	return s, nil
 }
 
+// DeviceSlotMetadata decodes the fixed-width name and filename records of a
+// user IR without requiring coefficient data.
+func DeviceSlotMetadata(name, filename []byte) (string, string, error) {
+	if len(name) != NameSize || len(filename) != filenameSize {
+		return "", "", fmt.Errorf("invalid device IR metadata lengths %d/%d", len(name), len(filename))
+	}
+	s := make(Slot)
+	if err := s.storeDeviceSlotMetadata(name, filename); err != nil {
+		return "", "", err
+	}
+	display, err := s.Name()
+	if err != nil {
+		return "", "", err
+	}
+	file, err := s.Filename()
+	return display, file, err
+}
+
 func (s Slot) storeDeviceSlotMetadata(name, filename []byte) error {
 	for key, data := range map[string][]byte{NameKey: name, FilenameKey: filename} {
 		fields := make([]string, len(data))
