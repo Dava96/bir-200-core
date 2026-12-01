@@ -22,6 +22,9 @@ func TestIndependentRanges(t *testing.T) {
 		{expression.AmpGain, 1, 120, 120}, {expression.AmpLevel, 2, 100, 100}, {expression.SoloLevel, 3, 99, 100},
 		{expression.SendLevel, 15, 16, 200}, {expression.ReturnLevel, 199, 200, 200},
 	} {
+		if limit, ok := tc.fn.EndpointLimit(); !ok || limit != tc.limit {
+			t.Fatalf("function %d: got limit %d (%t), want %d", tc.fn, limit, ok, tc.limit)
+		}
 		for end, want := range map[expression.Endpoint]int{expression.Minimum: tc.min, expression.Maximum: tc.max} {
 			if got, err := b.Value(tc.fn, end); err != nil || int(got) != want {
 				t.Fatal(tc, end, got, err)
@@ -54,6 +57,11 @@ func TestIndependentRanges(t *testing.T) {
 }
 
 func TestInvalidFields(t *testing.T) {
+	for _, fn := range []expression.Function{expression.Off, 255} {
+		if limit, ok := fn.EndpointLimit(); ok {
+			t.Errorf("function %d has unexpected limit %d", fn, limit)
+		}
+	}
 	src := strings.Fields("ff 00 79 00 64 00 64 0d 00 10 00 00 00 0c 08 extra")
 	b, err := expression.DecodeSystem(src)
 	if err != nil {

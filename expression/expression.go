@@ -53,6 +53,15 @@ var layouts = [...]endpointLayout{
 	ReturnLevel: {returnOffset, nibblePair, sendreturn.MaxLevel},
 }
 
+// EndpointLimit returns the largest value for either endpoint of f.
+// The result is false if f has no endpoints.
+func (f Function) EndpointLimit() (int, bool) {
+	if f == Off || f > ReturnLevel {
+		return 0, false
+	}
+	return layouts[f].limit, true
+}
+
 // Function returns the parameter the pedal currently controls, or Off.
 func (b Block) Function() (Function, error) {
 	f := Function(b.data[functionOffset])
@@ -72,7 +81,7 @@ func (b *Block) SetFunction(f Function) error {
 }
 
 func layout(f Function, end Endpoint) (endpointLayout, error) {
-	if f == Off || f > ReturnLevel {
+	if _, ok := f.EndpointLimit(); !ok {
 		return endpointLayout{}, fmt.Errorf("expression function %d has no range", f)
 	}
 	if end > Maximum {
