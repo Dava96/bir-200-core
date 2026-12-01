@@ -1,10 +1,12 @@
-// Package midi handles the IR-200's stored MIDI program-change map.
+// Package midi defines MIDI settings and handles the IR-200 program-change map.
 // Programs and destinations use the displayed numbering, 1 through 128.
 // A destination of [NoMemory] leaves the program unmapped.
 package midi
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/Dava96/bir-200-core/internal/hexbyte"
 )
@@ -22,6 +24,16 @@ const (
 
 // ProgramMap contains the raw blocks in the MIDI program-change table.
 type ProgramMap map[string][]string
+
+// Clone returns an independent copy of the map and its stored blocks.
+// If the receiver is nil, Clone returns nil.
+func (m ProgramMap) Clone() ProgramMap {
+	cloned := maps.Clone(m)
+	for key, fields := range cloned {
+		cloned[key] = slices.Clone(fields)
+	}
+	return cloned
+}
 
 // Destination reads the memory assigned to program 1 through 128. A return value
 // of NoMemory means the program has no destination.

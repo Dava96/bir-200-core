@@ -1,5 +1,7 @@
 package system
 
+import "github.com/Dava96/bir-200-core/midi"
+
 // The available auto-off intervals, including disabled.
 const (
 	AutoOffDisabled = iota
@@ -44,10 +46,10 @@ const (
 	MaxOutputType      = OutputBassAmp
 	MaxUSBLevel        = 200
 	MaxMemory          = 128
-	MaxThruMode        = 3
-	MaxReceiveChannel  = 17
-	MaxTransmitChannel = 18
-	MaxCCIndex         = 63
+	MaxThruMode        = midi.ThruBoth
+	MaxReceiveChannel  = midi.ReceiveOff
+	MaxTransmitChannel = midi.TransmitOff
+	MaxCCIndex         = midi.MaxControlChangeIndex
 	MaxContrast        = 16
 	MinInputSetting    = 1
 	MaxInputSetting    = 10
